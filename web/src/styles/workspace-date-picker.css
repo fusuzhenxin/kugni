@@ -1,0 +1,213 @@
+.workspace-date-picker {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+}
+.workspace-date-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 14px;
+  color: #1c2d47;
+  background: #fff;
+  border: 1px solid #dfe7f2;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s;
+}
+.workspace-date-trigger:hover {
+  border-color: #b5cafa;
+}
+.workspace-date-trigger:focus-visible {
+  outline: 0;
+  border-color: #4c7cf6;
+  box-shadow: 0 0 0 3px #3474f51a;
+}
+.workspace-date-trigger:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.workspace-date-trigger svg {
+  color: #6d7e98;
+  flex-shrink: 0;
+}
+.workspace-date-trigger .is-empty {
+  color: #7c8aa0;
+}
+.workspace-date-panel {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 12px;
+  background: #fff;
+  color: #182b47;
+  border: 1px solid #e0e7f2;
+  border-radius: 15px;
+  box-shadow: 0 14px 45px #20365b22;
+  overflow: auto;
+  font-size: 14px;
+  box-sizing: border-box;
+  animation: workspace-calendar-open 0.14s ease-out;
+}
+.workspace-date-panel button {
+  font: inherit;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 8px;
+  transition:
+    background 0.12s,
+    color 0.12s;
+}
+.workspace-date-panel button:focus-visible {
+  outline: 2px solid #76a0fa;
+  outline-offset: -2px;
+}
+.workspace-date-header {
+  display: grid;
+  grid-template-columns: 32px 1fr 32px;
+  gap: 5px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.workspace-date-header button {
+  height: 32px;
+  font-weight: 650;
+}
+.workspace-date-header button:first-child,
+.workspace-date-header button:last-child {
+  font-size: 24px;
+  color: #697c99;
+}
+.workspace-date-header button:hover,
+.workspace-month-grid button:hover,
+.workspace-day-grid button:hover {
+  background: #edf4ff;
+  color: #2863dd;
+}
+.workspace-date-header span {
+  font-size: 12px;
+  color: #8b9bb2;
+  margin-left: 4px;
+}
+.workspace-weekdays,
+.workspace-day-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.workspace-weekdays {
+  color: #8592a6;
+  font-size: 12px;
+  text-align: center;
+  margin-bottom: 6px;
+  line-height: 28px;
+}
+.workspace-day-grid button {
+  height: 32px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.workspace-day-grid button.outside-month {
+  color: #b4bdcb;
+}
+.workspace-day-grid button[aria-current="date"] {
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px #bfceee;
+}
+.workspace-day-grid button[aria-selected="true"],
+.workspace-month-grid button[aria-pressed="true"],
+.workspace-time-columns button[aria-selected="true"] {
+  background: #3168ee;
+  color: white;
+  box-shadow: none;
+}
+.workspace-date-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #edf0f6;
+  margin-top: 12px;
+  padding-top: 9px;
+  gap: 8px;
+}
+.workspace-date-footer button {
+  padding: 7px 11px;
+  color: #3066df;
+  font-size: 13px;
+}
+.workspace-date-footer button:hover {
+  background: #edf4ff;
+}
+.workspace-date-footer button.confirm {
+  background: #3168ee;
+  color: white;
+  margin-left: auto;
+}
+.workspace-month-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.workspace-month-grid button {
+  height: 43px;
+}
+.workspace-date-title {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 650;
+  padding: 5px 4px 12px;
+}
+.workspace-date-title small {
+  font-weight: 400;
+  color: #7f90a7;
+}
+.workspace-time-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.workspace-time-columns > div {
+  max-height: 172px;
+  overflow: auto;
+  border: 1px solid #e9edf5;
+  border-radius: 10px;
+  padding: 4px;
+  scrollbar-width: thin;
+}
+.workspace-time-columns button {
+  display: block;
+  width: 100%;
+  height: 32px;
+  text-align: center;
+}
+.workspace-time-columns button:hover {
+  background: #edf4ff;
+  color: #2863dd;
+}
+@keyframes workspace-calendar-open {
+  from {
+    transform: translateY(-4px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-date-panel {
+    animation: none;
+  }
+  .workspace-date-trigger {
+    transition: none;
+  }
+}

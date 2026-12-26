@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, send } from "@/lib/client-api";
+import { copyText } from "@/lib/clipboard.mjs";
 import {
   dateText,
   text,
@@ -451,8 +452,7 @@ function Invitations() {
           <button
             className="button"
             onClick={async () => {
-              await navigator.clipboard.writeText(url);
-              setCopied(true);
+              setCopied((await copyText(url)) === "copied");
             }}
           >
             {copied ? "已复制" : "复制邀请链接"}

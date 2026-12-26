@@ -1,3 +1,4 @@
+import { sitemapXML } from "./helpers/sitemap";
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -15,7 +16,7 @@ test("English content and SEO are present without JavaScript", async ({
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
-  const sitemap = await (await request.get("/sitemap.xml")).text();
+  const sitemap = await sitemapXML(request);
   try {
     for (const path of [
       "/",
@@ -218,9 +219,9 @@ test("publishing and reviewing a translation refreshes English SEO without block
       await page.request.get("/en/stations/" + slug + "/")
     ).text();
     expect(waiting).toMatch(/name="robots" content="(?:noindex|index, follow)/);
-    const listed = (
-      await (await page.request.get("/sitemap.xml")).text()
-    ).includes("<loc>" + englishURL + "</loc>");
+    const listed = (await sitemapXML(page.request)).includes(
+      "<loc>" + englishURL + "</loc>",
+    );
     if (listed) {
       // A live worker can finish between the HTML and sitemap requests.
       await expect
@@ -284,7 +285,7 @@ test("publishing and reviewing a translation refreshes English SEO without block
     expect(translated).toContain(
       'name="description" content="A newly published provider with a reviewed English introduction."',
     );
-    expect(await (await page.request.get("/sitemap.xml")).text()).toContain(
+    expect(await sitemapXML(page.request)).toContain(
       "<loc>" + englishURL + "</loc>",
     );
     const renamed = slug + "-renamed";

@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import { modelChannelRows, channelTrend } from "../web/src/presentation/templates/model-channel-ui.mjs";
+import { sourceOverview, sourceLatency, sourceThroughput } from "../web/src/presentation/templates/source-performance-ui.mjs";
+const esc = (s) => String(s).replaceAll("<", "&lt;");
+const summary = {id:"summary", modelIds:["gpt-exact"], name:"模型汇总（跨分组）", scope:"model-summary", avgLatencyMs:12000,avgTps:36.2, windows:{"24h":{successRate:93.5,history:[]}}};
+const group = {...summary,id:"group",name:"real-group",scope:"model-group", avgLatencyMs:13000, windows:{"24h":{successRate:50,history:[]}}};
+const site = {publicModelTable:{rows:[{cells:["gpt-exact","real-group","—","—","—","未测","—"]},{cells:["gpt-other","real-group","—","—","—","未测","—"]}]},channelSnapshot:{modelChannels:[summary,group],channels:[],collectedAt:"2026-12-07T08:00:00",performanceSummary:{successRate:93.5,avgLatencyMs:12000,avgTps:36.2}}};
+const rows = modelChannelRows(site);
+assert.equal(rows.find(r=>r.channel?.id==="group").cells[6],"13,000 ms");
+assert.equal(rows.find(r=>r.cells[0]==="gpt-other").channel,undefined);
+assert.equal(rows.filter(r=>r.channel?.id==="summary").length,1);
+assert.ok(channelTrend(group,site.channelSnapshot,"24h",esc).includes("50%"));
+assert.ok(channelTrend(group,site.channelSnapshot,"24h",esc).includes("吞吐 36.2 t/s"));
+assert.equal(sourceLatency({avgLatencyMs:0}),"—");
+assert.equal(sourceThroughput({avgTps:0},esc),"");
+assert.ok(sourceOverview(site,esc).includes("来源平均请求耗时"));
+assert.ok(!sourceOverview(site,esc).includes("100 ms"));
+console.log("Source performance identity, missing values and rendering checks passed.");
+
+const config = {historyKind:"configuration", channels:[{sourceAvailable:true},{sourceAvailable:false}]};
+const configuredTrend = channelTrend({reportedStatus:"维护中",note:"来源配置"},config,"24h",esc);
+assert.ok(configuredTrend.includes("来源配置：维护中"));
+assert.ok(!configuredTrend.includes("channel-segments") && !configuredTrend.includes("100%"));
+assert.ok(sourceOverview({channelSnapshot:config,uptime:100,latency:300},esc).includes("暂无监测"));
+assert.ok(!sourceOverview({channelSnapshot:config,uptime:100,latency:300},esc).includes("300 ms"));
+console.log("Configuration availability is never rendered as measured uptime or history.");

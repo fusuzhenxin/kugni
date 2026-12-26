@@ -146,15 +146,18 @@
     display: flex;
     position: relative;
     align-items: center;
+    margin-top: 10px;
   }
   .tool-key > input {
     padding-right: 58px;
+    margin-top: 0;
   }
   .tool-key > button {
     position: absolute;
     right: 13px;
-    top: 10px;
-    height: 44px;
+    top: 50%;
+    transform: translateY(-50%);
+    height: 32px;
     padding: 0;
     background: none;
     color: var(--accent);
@@ -162,7 +165,7 @@
   }
   .tool-model-row {
     display: flex;
-    align-items: start;
+    align-items: stretch;
     gap: 10px;
     margin-top: 10px;
   }
@@ -590,19 +593,159 @@
   #app:has(.model-test) .site-faq summary {
     padding: 16px 0;
   }
-  .test-reading {
-    margin-top: 36px;
+  .tool-guide {
+    max-width: 1120px;
+    margin: 24px auto 0;
+    border-top: 1px solid var(--line);
+    font-size: var(--font-body);
+    color: var(--ink);
+    line-height: 1.85;
   }
-  .test-reading h2 {
+  .tool-guide-disclosure > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 0;
+    list-style: none;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .tool-guide-disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+  .tool-guide-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    color: var(--accent);
+    font-size: var(--font-small);
+  }
+  .tool-guide-toggle svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 160ms ease;
+  }
+  .tool-guide-disclosure:not([open]) .tool-guide-collapse,
+  .tool-guide-disclosure[open] .tool-guide-expand {
+    display: none;
+  }
+  .tool-guide-disclosure[open] > summary svg {
+    transform: rotate(180deg);
+  }
+  .tool-guide-body {
+    padding: 10px 0 8px;
+  }
+  .tool-guide-eyebrow {
+    color: var(--accent);
+    font-size: var(--font-small);
+    font-weight: 600;
+  }
+  .tool-guide h2 {
     font-size: var(--font-title);
     font-weight: 600;
-    margin-bottom: 14px;
+    margin: 6px 0 12px;
+    line-height: 1.5;
+    text-wrap: balance;
   }
-  .test-reading a {
-    display: inline-block;
+  .tool-guide h3 {
+    font-size: var(--font-label);
+    font-weight: 600;
+    margin: 0 0 14px;
+  }
+  .tool-guide p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .tool-guide-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 36px;
+    margin: 24px 0 28px;
+  }
+  .tool-guide ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .tool-guide ul li + li {
     margin-top: 16px;
-    font-size: var(--font-small);
+  }
+  .tool-guide strong {
+    display: block;
+    font-size: var(--font-body);
+    font-weight: 600;
+    margin-bottom: 3px;
+  }
+  .tool-guide ol {
+    padding-left: 24px;
+    margin: 0 0 24px;
+  }
+  .tool-guide ol li {
+    padding-left: 4px;
+    margin-bottom: 10px;
+  }
+  .tool-guide ol li::marker {
     color: var(--accent);
+    font-weight: 600;
+  }
+  .tool-guide-faq details {
+    border-bottom: 1px solid var(--line);
+  }
+  .tool-guide-faq summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    cursor: pointer;
+    padding: 14px 0;
+    list-style: none;
+    font-weight: 500;
+    transition: color 160ms ease;
+  }
+  .tool-guide-faq summary::-webkit-details-marker {
+    display: none;
+  }
+  .tool-guide-faq summary span {
+    color: var(--accent);
+    font-size: var(--font-subtitle);
+    transition: transform 160ms ease;
+  }
+  .tool-guide-faq details[open] summary span {
+    transform: rotate(45deg);
+  }
+  .tool-guide-faq details p {
+    padding: 0 24px 16px 0;
+  }
+  .tool-guide-related {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+    padding: 8px 0;
+    font-size: var(--font-small);
+  }
+  .tool-guide-related a,
+  .tool-guide-faq summary:hover {
+    color: var(--accent);
+  }
+  .tool-guide :is(a, summary):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tool-guide-faq summary,
+    .tool-guide-faq summary span,
+    .tool-guide-toggle svg {
+      transition: none;
+    }
   }
 
   @media (max-width: 900px) {
@@ -634,6 +777,13 @@
     }
   }
   @media (max-width: 760px) {
+    .tool-guide {
+      margin-top: 20px;
+    }
+    .tool-guide-columns {
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
     .model-test {
       padding-top: 0;
     }

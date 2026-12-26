@@ -1,3 +1,4 @@
+import { buildPricingRows } from "./pricing-quotes.mjs";
 import { configuredModelChoices, modelBrand } from "./model-catalog.mjs";
 import { importedCatalogPage } from "./templates/imported-catalog.mjs";
 import approved from "./approved-content.json" with { type: "json" };
@@ -6,15 +7,17 @@ import site from "./templates/site-ui.mjs";
 import artwork from "./templates/page-art.mjs";
 import developers from "./templates/developer-ui.mjs";
 import workspace from "./templates/workspace-pages.mjs";
-import benefits from "./templates/benefits-ui.mjs";
 import accounts from "./templates/account-ui.mjs";
 import points from "./templates/points-ui.mjs";
 import submission from "./templates/submission-ui.mjs";
 import modelTests from "./templates/model-test-ui.mjs";
 import reports from "./templates/tool-report-ui.mjs";
 import directory from "./templates/directory.mjs";
-import priceDemo from "./templates/demo-price-ui.mjs";
 import { createLocalizer, localePath } from "./localization.mjs";
+import { getToolContent, renderToolGuide } from "./tool-content.mjs";
+import { freeResourcePage } from "./templates/free-resources.mjs";
+import { exactModelCount, minimumModelRate } from "./station-models.mjs";
+import { articlePage } from './articles.mjs';
 
 const paymentNames = {
   支付宝: ["alipay", "alipay.svg"],
@@ -36,6 +39,7 @@ const clean = (p) => p.replace(/\/$/, "") || "/";
 export function createPresentation(payload, view = {}) {
   const modelChoices = configuredModelChoices(payload);
   const locale = payload.locale || "zh-CN";
+  const routeQuery = new URLSearchParams(payload.query || "");
   const localizer = createLocalizer(
     locale,
     payload.translations || {},
@@ -43,7 +47,7 @@ export function createPresentation(payload, view = {}) {
   );
   const rows = payload.stations || [];
   const source = payload.pricing?.source || [];
-  const sites = rows.map((s) => {
+  const sites = rows.map((s, index) => {
     const pricing = s.sourcePricing || source.find((p) => p.station === s.slug);
     const modelRows = (pricing?.rows || []).map((r) => ({
       ...r,
@@ -55,16 +59,20 @@ export function createPresentation(payload, view = {}) {
     }));
     return {
       ...s,
+      sortOrder:
+        Number.isSafeInteger(Number(s.rank)) && Number(s.rank) > 0
+          ? Number(s.rank)
+          : Infinity,
+      rank: index + 1,
+      apiBaseUrl: s.domain,
       url: s.registerUrl || s.domain,
       domain: s.domain.replace(/^https?:\/\//, ""),
       desc: s.summary || "",
       description: s.description || s.summary || "",
       uptime: s.sourceUptime ?? null,
       latency: s.sourceLatency ?? null,
-      modelCount:
-        s.modelCount ??
-        s.sourceModelCount ??
-        (modelRows.length || s.models?.length || 0),
+      modelCount: exactModelCount(s, pricing),
+      minimumRate: pricing ? minimumModelRate(pricing) : null,
       models: s.models || [],
       payments: (s.payments || []).map((n) => {
         const [key, file] = paymentNames[n] || [n, "bankcard.svg"];
@@ -109,6 +117,7 @@ export function createPresentation(payload, view = {}) {
         clean(payload.path).split("/").at(-1));
   const categories = payload.catalog.categories.map((c) => ({
     ...c,
+    canonicalSlug: c.slug,
     slug: categoryKeys[c.slug] || c.slug,
   }));
   const member = {
@@ -133,13 +142,20 @@ export function createPresentation(payload, view = {}) {
       ...member.user.profile,
       joined: member.user.created?.slice(0, 10) || "—",
     };
-  member["member.notifications"] = member.user?.notifications || {
+  member["member.notifications"] = {
     review: true,
     benefits: false,
+    ...member.user?.notifications,
   };
   const window = {
+    locale,
+    candyMetadata: payload.catalog.testContent?.candy,
+    fingerprintChallenges: view.fingerprintChallenges,
+    fingerprintMode: view.fingerprintMode,
     translate: localizer.text,
     modelChoices,
+    pointRules: payload.catalog.pointRules || [],
+    rewards: payload.catalog.rewards || [],
     KUGNI_CONFIG: {
       ...approved.config,
       categories,
@@ -166,11 +182,21 @@ export function createPresentation(payload, view = {}) {
     member,
     view: {
       ...view,
-      model:
-        view.model ??
-        (new URLSearchParams(payload.query || "").get("model") || "全部"),
+      stationPage: view.stationPage ?? routeQuery.get("page") ?? 1,
+      query: view.query ?? routeQuery.get("q") ?? "",
+      payment: view.payment ?? routeQuery.get("payment") ?? "全部",
+      sort: view.sort ?? routeQuery.get("sort") ?? "recommended",
+      view: view.view ?? routeQuery.get("view") ?? "list",
+      model: view.model ?? (routeQuery.get("model") || "全部"),
       kind:
-        categories.find((c) => internal === "/sites/" + c.slug)?.name || "全部",
+        (payload.path === "/"
+          ? (view.kind ??
+            categories.find(
+              (c) => c.canonicalSlug === routeQuery.get("category"),
+            )?.name)
+          : null) ??
+        (categories.find((c) => internal === "/sites/" + c.slug)?.name ||
+          "全部"),
     },
     models: payload.catalog.models.map((m) => ({
       id: m.slug === "openai" ? "gpt" : m.slug,
@@ -204,6 +230,7 @@ export function createPresentation(payload, view = {}) {
       models: Array.isArray(p.models) ? p.models : [],
       brand: p.brand || "GPT",
     })),
+    seriesModels: payload.importedModels?.items || [],
     reports: payload.reports || [],
     location: { origin: "https://www.kugni.com" },
     document: {
@@ -217,48 +244,11 @@ export function createPresentation(payload, view = {}) {
         : (view.width || 1440) <= 760,
     }),
   };
-  const modelIDs = [
-    ...new Set((payload.pricing?.items || []).map((q) => q.modelId)),
-  ];
-  const selectedModel = view.pricing?.model || modelIDs[0];
-  const activeQuotes = (payload.pricing?.items || []).filter(
-    (q) =>
-      q.modelId === selectedModel &&
-      q.currency === "CNY" &&
-      ["百万 Token", "千 Token"].includes(q.unit),
-  );
-  window.KUGNI_DEMO_QUOTES = {
-    models: (modelIDs.length ? modelIDs : ["暂未发布标准报价"]).map((id) => ({
-      id,
-      brand: modelBrand(id)?.key || "",
-      factor: 1,
-    })),
-    scenarios: {
-      daily: { label: "编程开发", input: 10000, output: 2000 },
-      writing: { label: "长文生成", input: 2000, output: 8000 },
-      cache: { label: "长上下文", input: 30000, output: 1000 },
-    },
-    channels: activeQuotes.map((q, i) => ({
-      id: q.id,
-      name: q.stationName || q.name,
-      mark: (q.stationName || q.name).slice(0, 1),
-      color: ["#2563eb", "#14866d", "#8b5cf6", "#cc8541"][i % 4],
-      group: q.name,
-      rates:
-        q.input != null && q.output != null
-          ? Object.fromEntries(
-              ["input", "output", "cache"].map((k) => [
-                k,
-                q[k] == null
-                  ? null
-                  : Number(q[k]) *
-                    (q.unit === "千 Token" ? 1000 : 1) *
-                    Number(q.multiplier ?? 1),
-              ]),
-            )
-          : null,
-    })),
-  };
+  const pricingRows = buildPricingRows(rows, payload.pricing);
+  window.KUGNI_PRICING_ROWS = pricingRows;
+  window.KUGNI_PRICING_MODELS = payload.pricing.modelCatalog || [];
+  window.KUGNI_PRICING_ALIASES = payload.pricing.modelAliases || [];
+  window.KUGNI_LOCALE = locale;
   const api = toPath;
   function toPath(value) {
     if (!value.startsWith("#/") && !value.startsWith("/")) return value;
@@ -291,13 +281,11 @@ export function createPresentation(payload, view = {}) {
     artwork,
     developers,
     workspace,
-    benefits,
     accounts,
     points,
     submission,
     modelTests,
     reports,
-    priceDemo,
   ])
     create(window);
   const templates = directory(window);
@@ -307,6 +295,8 @@ export function createPresentation(payload, view = {}) {
   if (payload.content?.page) {
     const old = window.KUGNI_CONTENT.pages[internal];
     if (old) Object.assign(old, { ...payload.content.page });
+    if (Array.isArray(payload.content.page.document))
+      window.KUGNI_CONTENT.documents[internal.replace(/^\//,'')] = payload.content.page.document;
   }
   const sections = internal.split("/").filter(Boolean),
     section = sections[0] || "home";
@@ -330,45 +320,31 @@ export function createPresentation(payload, view = {}) {
     if (section === "models") return templates.modelsPage();
     if (section === "model") return templates.modelDetail(sections[1]);
     if (section === "coding-plans") return templates.codingPlans();
-    if (section === "prices") {
-      if (
-        view.priceMode === "snapshot" ||
-        ((payload.query || "").includes("model=") && !view.priceMode)
-      )
-        return templates
-          .snapshotPrices()
-          .replace(
-            '<div id="price-result" aria-live="polite"></div>',
-            '<div id="price-result" aria-live="polite">' +
-              templates.snapshotResults() +
-              "</div>",
-          );
-      return templates.page(
-        window.KUGNI_PRICE_DEMO.page(templates)
-          .replace("效果演示", "预算与用量")
-          .replace("来源快照", "来源快照")
-          .replace("虚构数据演示", "标准化报价")
-          .replace(
-            /以下服务商、渠道及价格全部虚构[^<]+/,
-            "仅使用已发布、同型号、人民币且单位明确的标准化报价。预算按场景预设估算，来源分组报价另列。",
-          )
-          .replace(
-            '<div id="price-result" aria-live="polite"></div>',
-            '<div id="price-result" aria-live="polite">' +
-              priceResults() +
-              "</div>",
-          ),
-      );
-    }
+    if (section === "prices")
+      return templates
+        .snapshotPrices()
+        .replace(
+          '<div id="price-result" aria-live="polite"></div>',
+          '<div id="price-result" aria-live="polite">' +
+            templates.snapshotResults() +
+            "</div>",
+        );
     if (section === "developers")
       return templates.page(window.KUGNI_DEVELOPERS.page());
     if (section === "sponsor")
       return templates.page(window.KUGNI_SITE.business());
-    if (section === "benefits") return templates.benefits();
+    if (section === "free-resources")
+      return freeResourcePage(payload, view, {
+        esc: templates.esc,
+        brandIcon: templates.brandIcon,
+        prose: (value) => localizer.text(String(value || "")),
+      });
     if (section === "submit") return templates.submitPage();
     if (section === "saved") return templates.saved();
     if (section === "compare") return templates.compare();
     if (section === "check") {
+      if (sections[1] === "claude-environment")
+        return `<div class="container page"><h1>${locale === "en" ? "Claude Environment Check" : "Claude 环境检测"}</h1></div>`;
       if (sections[1] === "history") return templates.checkHistoryPage();
       if (sections[1] === "candy" || sections[1] === "fingerprint")
         return templates.page(
@@ -380,65 +356,12 @@ export function createPresentation(payload, view = {}) {
     }
     if (accountRoutes[section]) return accountRoutes[section]();
     if (payload.content?.article) {
-      const a = payload.content.article;
-      return templates.page(
-        '<article class="site-document"><header class="site-page-heading"><h1>' +
-          templates.esc(a.name) +
-          "</h1><p>" +
-          templates.esc(a.summary || "") +
-          '</p></header><div class="site-prose">' +
-          String(a.body || "")
-            .split("\n")
-            .filter(Boolean)
-            .map((p) => "<p>" + templates.esc(p) + "</p>")
-            .join("") +
-          "</div></article>",
-      );
+      return articlePage(payload,localizer.text);
     }
+    if (payload.path === '/articles') return articlePage(payload,localizer.text);
     if (window.KUGNI_CONTENT.documents[section])
       return templates.page(window.KUGNI_SITE.documentPage(section));
     return "";
-  }
-  function priceResults() {
-    const estimator = window.KUGNI_PRICE_DEMO,
-      state = { ...estimator.state, ...view.pricing };
-    const model =
-      window.KUGNI_DEMO_QUOTES.models.find((m) => m.id === state.model) ||
-      window.KUGNI_DEMO_QUOTES.models[0];
-    const scenario =
-      window.KUGNI_DEMO_QUOTES.scenarios[state.scenario] ||
-      window.KUGNI_DEMO_QUOTES.scenarios.daily;
-    const usage =
-      state.method === "budget"
-        ? { ...scenario, hit: Number(state.hit), calls: 1 }
-        : {
-            input: Number(state.input),
-            output: Number(state.output),
-            calls: Number(state.calls),
-            hit: Number(state.hit),
-          };
-    const result = window.KUGNI_DEMO_QUOTES.channels
-      .map((c) => ({
-        ...c,
-        cost:
-          state.method === "budget"
-            ? estimator.purchasingPower(c, model, usage, Number(state.budget))
-            : estimator.quote(c, model, usage),
-      }))
-      .filter((r) => r.cost);
-    if (!result.length)
-      return '<div class="relay-empty"><h3>暂未公开可计算的标准报价</h3><p>可以切换来源快照核对公开分组；缺失价格和计费单位不按零元处理。</p></div>';
-    state.base = result.find((r) => r.id === state.base)?.id || result[0].id;
-    Object.assign(estimator.state, state);
-    result.sort((a, b) =>
-      state.method === "budget"
-        ? b.cost.totalTokens - a.cost.totalTokens
-        : a.cost.total - b.cost.total,
-    );
-    return (
-      estimator.summary(result, state.method === "budget") +
-      estimator.ranking(result, state.method === "budget")
-    );
   }
   function finalizeSource(html) {
     return html
@@ -530,10 +453,6 @@ export function createPresentation(payload, view = {}) {
       )
       .replaceAll("示例价格", "公开价格")
       .replaceAll("每百万 tokens · 示例", "每百万 tokens · 待核对")
-      .replace(
-        /(<form id="member-profile-form">[\s\S]*?name="email"[^>]*)(>)/,
-        "$1 readonly$2",
-      )
       .replaceAll(
         "当前为本地申请记录，审核状态可在演示管理台中体验。",
         "申请进度以平台实际审核为准。",
@@ -571,7 +490,16 @@ export function createPresentation(payload, view = {}) {
         a + " has-page-art" + b + window.KUGNI_PAGE_ART.render(art[1], art[2]),
     );
   const faq = window.KUGNI_CONTENT.pages[internal]?.faq;
-  if (faq?.length)
+  const catalogPage = [
+    "home",
+    "sites",
+    "models",
+    "model",
+    "coding-plans",
+  ].includes(section);
+  if (getToolContent(payload.path))
+    markup += renderToolGuide(payload.path, locale);
+  else if (!catalogPage && faq?.length)
     markup +=
       '<div class="container">' + window.KUGNI_SITE.faq({ faq }) + "</div>";
   const languages = [
@@ -584,7 +512,7 @@ export function createPresentation(payload, view = {}) {
   const languageLabel = locale === "en" ? "Choose language" : "选择语言";
   const languageIcon =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a17 17 0 0 1 0 18 17 17 0 0 1 0-18Z"/></svg>';
-  const switcher = `<details class="language-menu" data-language-menu><summary class="language-switch" data-language-toggle aria-label="${languageLabel}">${languageIcon}<span>${currentLanguage.short}</span><svg class="language-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary><div class="language-options" role="group" aria-label="${languageLabel}"><p>${locale === "en" ? "Language" : "语言"}</p>${languages
+  const switcher = `<details class="language-menu" data-language-menu><summary class="language-switch" data-language-toggle aria-label="${currentLanguage.short} · ${languageLabel}">${languageIcon}<span>${currentLanguage.short}</span><svg class="language-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary><div class="language-options" role="group" aria-label="${languageLabel}"><p>${locale === "en" ? "Language" : "语言"}</p>${languages
     .map((language) => {
       const selected = language.code === locale;
       const href =

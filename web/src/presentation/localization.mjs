@@ -44,10 +44,11 @@ export function localePath(value, locale = "zh-CN") {
   )
     return value;
   const { path } = splitLocale(value);
+  const pathname = path.split(/[?#]/, 1)[0];
   // Assets, API endpoints and both workspaces have no public language variant.
   if (
-    /^\/(?:admin|publisher|api|assets|uploads|_next)(?:\/|$)/.test(path) ||
-    /\.[a-z\d]+(?:[?#]|$)/i.test(path)
+    /^\/(?:admin|publisher|api|assets|uploads|_next)(?:\/|$)/.test(pathname) ||
+    /\.[a-z\d]+$/i.test(pathname)
   )
     return path;
   return locale === "en" ? "/en" + (path === "/" ? "/" : path) : path;
@@ -74,10 +75,26 @@ export function createLocalizer(
     if (typeof value !== "string" || locale !== "en" || !hasChinese(value))
       return value;
     const source = value.trim();
+    // Model IDs are source identifiers, even when their names contain Chinese.
+    // Translate the surrounding status without changing IDs or marking them missing.
+    const call = source.match(/^(调用成功|调用失败) · ([^\n]+?)( · \d+(?:\.\d+)? ms)?$/u);
+    if (call) {
+      const label = call[1] === "调用成功" ? "Call succeeded" : "Call failed";
+      return value.replace(source, `${label} · ${call[2]}${call[3] || ""}`);
+    }
     if (pending.has(source)) missing.add(source);
     let translated = dictionary[source];
     if (!translated) {
       translated = source
+        .replace(/剩余\s*(\d+)\s*份/g, "$1 remaining")
+        .replace(/每人限兑\s*(\d+)\s*份/g, "Limit $1 per person")
+        .replace(/每日限兑\s*(\d+)\s*份/g, "Daily limit: $1")
+        .replace(/每份含\s*(\d+)\s*枚兑换码/g, "$1 redemption codes per reward")
+        .replace(/兑换截止\s*(\d{4}-\d{2}-\d{2})/g, "Redeem by $1")
+        .replace(
+          /本次将自动发放\s*(\d+)\s*枚兑换码，库存不足时不会扣除积分。/g,
+          "$1 redemption codes will be delivered automatically. No points will be deducted if stock is insufficient.",
+        )
         .replace(/第\s*(\d+)\s*题/g, "Question $1")
         .replace(/第\s*(\d+)\s*\/\s*(\d+)\s*页/g, "Page $1 of $2")
         .replace(/第\s*(\d+)\s*页/g, "Page $1")

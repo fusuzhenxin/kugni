@@ -1,10 +1,10 @@
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, HttpUrl
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 from .db import get_db
@@ -16,7 +16,7 @@ router = APIRouter(prefix='/member', tags=['个人中心与积分'])
 TASKS = [
     dict(id='checkin', name='每日签到', group='daily', points=5, description='每天签到，领取今天的小奖励', href=None),
     dict(id='daily-check', name='每日检测', group='daily', points=3, description='完成一次真实的基础检测', href='/tools/api-check/'),
-    dict(id='browse-benefits', name='浏览福利', group='daily', points=2, description='看看有哪些开发者福利', href='/benefits/'),
+    dict(id='browse-benefits', name='浏览免费资源', group='daily', points=2, description='看看有哪些免费额度与开发者福利', href='/free-resources/'),
     dict(id='profile', name='完善资料', group='basic', points=5, description='设置昵称、头像与个人简介', href='/account/settings/'),
     dict(id='first-saved', name='首次收藏', group='basic', points=3, description='收藏一家你感兴趣的服务商', href='/stations/'),
     dict(id='first-check', name='首次检测', group='basic', points=5, description='开启第一次真实接口检测', href='/tools/api-check/'),
@@ -43,13 +43,14 @@ def award(db: Session, user_id: str, event_key: str, title: str, amount: int):
 
 
 def task_states(db, user):
+    from .points_rules import rules
     ledger = list(db.scalars(select(Ledger).where(Ledger.user_id == user.id)))
     evidence = list(db.scalars(select(Evidence).where(Evidence.user_id == user.id)))
     completed_checks = list(db.scalars(select(Report).where(Report.owner_id == user.id)))
-    successful = [r for r in completed_checks if r.evidence.get('success')]
+    successful = [r for r in completed_checks if r.evidence.get('success') and not r.evidence.get('manual')]
     has_saved = bool(db.scalar(select(Favorite).where(Favorite.user_id == user.id)))
     ready = {'checkin': True, 'daily-check': any(r.created_at.replace(tzinfo=UTC).astimezone(ZoneInfo('Asia/Shanghai')).date().isoformat() == today() for r in successful), 'browse-benefits': any(e.kind == 'benefits' and e.day == today() for e in evidence), 'profile': bool(user.name.strip() and user.profile.get('avatar') and user.profile.get('bio')), 'first-saved': has_saved, 'first-check': bool(successful)}
-    return [{**t, 'status': 'done' if any((e.event_key.startswith({'contribute': 'contribution', 'review': 'review', 'invite': 'invite'}[t['id']] + ':') if t['group'] == 'advanced' else e.event_key == t['id'] + (':' + today() if t['group'] == 'daily' else '')) for e in ledger) else 'verify' if t['group'] == 'advanced' else 'claim' if ready.get(t['id']) else 'go'} for t in TASKS]
+    return [{**t, 'status': 'done' if any((e.event_key.startswith({'contribute': 'contribution', 'review': 'review', 'invite': 'invite'}[t['id']] + ':') if t['group'] == 'advanced' else e.event_key == t['id'] + (':' + today() if t['group'] == 'daily' else '')) for e in ledger) else 'verify' if t['group'] == 'advanced' else 'claim' if ready.get(t['id']) else 'go'} for t in rules(db)]
 
 
 @router.get('/overview/')
@@ -60,8 +61,15 @@ def overview(user: User = Depends(require_user), db: Session = Depends(get_db)):
 @router.get('/points/')
 def points(user: User = Depends(require_user), db: Session = Depends(get_db)):
     from .reward_delivery import member_redemption
+    from .marketing import reward_public
     ledger = list(db.scalars(select(Ledger).where(Ledger.user_id == user.id).order_by(Ledger.created_at.desc()).limit(300)))
-    return {'balance': db.get(Wallet, user.id).balance, 'tasks': task_states(db, user), 'records': [dict(id=r.id, title=r.title, amount=r.amount, balance=r.balance_after, date=r.created_at.isoformat()) for r in ledger], 'rewards': [record_json(r) for r in db.scalars(select(Record).where(Record.module == 'rewards'))], 'redemptions': [member_redemption(db, r) for r in db.scalars(select(Record).where(Record.module == 'redemptions', Record.owner_id == user.id))]}
+    tasks = task_states(db, user)
+    start = datetime.fromisoformat(today()).replace(tzinfo=ZoneInfo('Asia/Shanghai')).astimezone(UTC).replace(tzinfo=None)
+    earned = db.scalar(select(func.coalesce(func.sum(Ledger.amount), 0)).where(Ledger.user_id == user.id, Ledger.amount > 0, Ledger.created_at >= start, Ledger.created_at < start + timedelta(days=1)))
+    daily = [t for t in tasks if t['group'] == 'daily']
+    return {'balance': db.get(Wallet, user.id).balance, 'tasks': tasks, 'summary': {'todayEarned': earned,
+        'dailyCompleted': sum(t['status'] == 'done' for t in daily), 'dailyTotal': len(daily), 'day': today(), 'timezone': 'Asia/Shanghai'},
+        'records': [dict(id=r.id, title=r.title, amount=r.amount, balance=r.balance_after, date=r.created_at.isoformat()) for r in ledger], 'rewards': [reward_public(db, r) for r in db.scalars(select(Record).where(Record.module == 'rewards'))], 'redemptions': [member_redemption(db, r) for r in db.scalars(select(Record).where(Record.module == 'redemptions', Record.owner_id == user.id))]}
 
 
 @router.post('/points/claim/{task_id}/')
@@ -84,26 +92,41 @@ def benefits_evidence(user: User = Depends(require_user), db: Session = Depends(
 
 @router.post('/points/redeem/{reward_id}/')
 def redeem(reward_id: str, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    from .marketing import reward_public
+    if db.bind.dialect.name == 'sqlite':
+        # SQLite ignores FOR UPDATE. Acquire its write lock before reading stock.
+        db.execute(text('BEGIN IMMEDIATE'))
     reward = db.scalar(select(Record).where(Record.id == reward_id, Record.module == 'rewards').with_for_update())
-    if not reward or reward.status != '启用' or reward.data.get('stock', 0) < 1:
+    if not reward or not reward_public(db, reward)['available']:
         raise HTTPException(409, '此权益暂不可兑换')
     cost = int(reward.data.get('cost', 0))
     if cost <= 0:
         raise HTTPException(409, '权益积分配置不正确')
     db.scalar(select(Wallet).where(Wallet.user_id == user.id).with_for_update())
-    count = sum(r.data.get('rewardId') == reward.id and r.data.get('day') == today() for r in db.scalars(select(Record).where(Record.module == 'redemptions', Record.owner_id == user.id)))
+    previous = [r for r in db.scalars(select(Record).where(Record.module == 'redemptions', Record.owner_id == user.id, Record.status != '已取消')) if r.data.get('rewardId') == reward.id]
+    count = sum(r.data.get('day') == today() for r in previous)
     if count >= int(reward.data.get('dailyLimit') or 1):
         raise HTTPException(409, '这份权益已达到今日限兑次数')
-    redemption = Record(id=uid(), module='redemptions', name=reward.name, owner_id=user.id, status='待处理', data=dict(rewardId=reward.id, cost=cost, day=today()))
+    if int(reward.data.get('perUserLimit') or 0) and len(previous) >= int(reward.data['perUserLimit']):
+        raise HTTPException(409, '这份权益已达到每人总限兑次数')
+    redemption = Record(id=uid(), module='redemptions', name=reward.name, owner_id=user.id, status='待处理', data=dict(rewardId=reward.id, cost=cost, day=today(), redemptionUrl=reward.data.get('redemptionUrl', ''), instructions=reward.data.get('instructions', ''), stockMode=reward.data.get('stockMode', '限量')))
     db.add(redemption)
     db.flush()
     if reward.data.get('deliveryMode') == '自动发码':
         from .reward_delivery import claim_code
         claim_code(db, reward, redemption)
     award(db, user.id, 'redeem:' + redemption.id, '兑换：' + reward.name, -cost)
-    updated = db.execute(update(Record).where(Record.id == reward.id, Record.version == reward.version).values(data={**reward.data, 'stock': reward.data['stock'] - 1}, version=reward.version + 1))
+    from .reward_delivery import available_stock
+    stock = available_stock(db, reward) if reward.data.get('deliveryMode') == '自动发码' else reward.data.get('stock', 0) if reward.data.get('stockMode') == '不限量' else reward.data.get('stock', 0) - 1
+    updated = db.execute(update(Record).where(Record.id == reward.id, Record.version == reward.version).values(data={**reward.data, 'stock': stock}, version=reward.version + 1))
     if updated.rowcount != 1:
         raise HTTPException(409, '库存已变化，请重试')
+    if redemption.status == '已发放':
+        from .notifications import notify
+        notify(db, user.id, 'redemption:' + redemption.id + ':已发放', '积分兑换已发放',
+               reward.name + ' 已自动发放，请登录积分中心查看权益凭证。', '/account/points/')
+    from .cache import enqueue_invalidation
+    enqueue_invalidation(db, 'rewards')
     db.commit()
     return {'ok': True, 'message': '权益已自动发放，请在兑换记录查看' if redemption.status == '已发放' else '兑换申请已提交，可在兑换记录查看发放进度', 'id': redemption.id}
 
@@ -201,5 +224,26 @@ def feedback(body: FeedbackBody, user: User = Depends(require_user), db: Session
 
 @router.get('/invitations/')
 def invitations(user: User = Depends(require_user), db: Session = Depends(get_db)):
+    from .points_rules import amount
     rows = db.scalars(select(User).where(User.invited_by == user.id))
-    return {'code': user.id, 'items': [{'name': u.name, 'date': u.created_at.isoformat(), 'status': '已核验' if u.profile.get('verified') else '待核验'} for u in rows]}
+    credits = {r.event_key.removeprefix('invite:'): r.amount for r in db.scalars(select(Ledger).where(Ledger.user_id == user.id, Ledger.event_key.like('invite:%')))}
+    return {'code': user.id, 'rewardPoints': amount(db, 'invite'), 'earned': sum(credits.values()),
+            'items': [{'name': u.name, 'date': u.created_at.isoformat(), 'status': '已核验' if u.profile.get('verified') else '待核验', 'points': credits.get(u.id, 0)} for u in rows]}
+
+
+@router.get('/notifications/')
+def notifications(user: User = Depends(require_user), db: Session = Depends(get_db)):
+    rows = list(db.scalars(select(Record).where(Record.module == 'messages', Record.owner_id == user.id).order_by(Record.created_at.desc()).limit(50)))
+    unread = db.scalar(select(func.count()).select_from(Record).where(Record.module == 'messages', Record.owner_id == user.id, Record.status == '未读'))
+    return {'items': [{**record_json(r), 'body': r.data.get('body', ''), 'path': r.data.get('path', '')} for r in rows], 'unread': unread}
+
+
+@router.post('/notifications/{id}/read/')
+def read_notification(id: str, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    query = select(Record).where(Record.module == 'messages', Record.owner_id == user.id)
+    if id != 'all': query = query.where(Record.id == id)
+    rows = list(db.scalars(query))
+    if id != 'all' and not rows: raise HTTPException(404, '消息不存在')
+    for row in rows: row.status = '已读'
+    db.commit()
+    return {'ok': True}

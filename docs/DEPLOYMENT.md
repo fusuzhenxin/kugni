@@ -8,13 +8,26 @@
 
 ## Docker / PostgreSQL
 
-需要 Docker Compose v2 和已准备的 HTTPS 域名。先生成仅本地保存的部署密钥：
+需要 Docker Compose v2；PostgreSQL 只运行在服务器，本地继续使用 SQLite。已有数据迁移时必须沿用原 ENCRYPTION_KEY，不能为已有密文重新生成加密密钥：
 
 ```powershell
-api/.venv/Scripts/python scripts/configure-production.py
-docker compose --env-file production.env config --quiet
-docker compose --env-file production.env up -d --build
+cd api
+.venv/Scripts/python -m app.database_transfer export ../.runtime/business.jsonl.gz
+cd ..
+api/.venv/Scripts/python scripts/configure-production.py --source-env api/.env --output .runtime/production.env
+api/.venv/Scripts/python scripts/package-release.py .runtime/release.tgz
 ```
+
+分别上传代码、私有配置和迁移包到服务器发布目录、`/opt/kugni/shared/production.env`、`/opt/kugni/shared/storage/import/business.jsonl.gz`。上传 `storage/uploads` 和 GeoIP 文件，不上传本地 SQLite。导入只针对首次空库，在事务内校验完整性；已导入文件按摘要幂等重试，拒绝覆盖非空业务库。
+
+```bash
+cd /opt/kugni/releases/<release>
+bash scripts/server-build.sh
+docker compose --env-file /opt/kugni/shared/production.env config --quiet
+docker compose --env-file /opt/kugni/shared/production.env up -d --no-build
+```
+
+`KUGNI_RELEASE` 应与发布目录名称一致。共享小内存服务器使用上述串行构建脚本，前端构建限制为 1 CPU、768 MB 内存和最多 1.5 GB 内存加交换空间。常规环境也可使用标准 Dockerfile，通过 `docker compose --env-file production.env up -d --build` 构建。
 
 服务包括 PostgreSQL 17、迁移任务、FastAPI、Next.js 与 worker。迁移成功后 API 才启动。API 和数据库不直接发布宿主端口；Web 绑定 `127.0.0.1:3001`。`docs/nginx.conf` 为 HTTPS 反向代理示例，需填写可用证书路径并在服务器安装 Nginx。
 
@@ -22,7 +35,15 @@ docker compose --env-file production.env up -d --build
 
 初始化完成后，生产密码在 `production.env` 的 `BOOTSTRAP_PASSWORD`，立即登录修改。再次 seed 不覆盖已有管理员密码和运营数据。
 
-本机当前没有 Docker/PostgreSQL 运行时，容器启动和 PostgreSQL 在线迁移需在部署环境验收；本地接口测试使用 SQLite。不要把这一点写成已通过生产验收。
+## 当前服务器 IP 预览（2026-11-27）
+
+前台 `http://82.158.228.144/`，管理登录 `http://82.158.228.144/admin/login/`。应用位于 `/opt/kugni/current`，私有配置在 `/opt/kugni/shared/production.env`，不在公开目录或仓库。管理员使用服务器独立随机密码，本机私有访问说明位于 `.runtime/SERVER-ACCESS.md`；迁入的本地测试账户已停用。
+
+IP 阶段使用 `ENVIRONMENT=preview`、HTTP 来源和非 Secure 会话 Cookie。Nginx 独立的 IP 虚拟主机返回 `X-Robots-Tag: noindex, nofollow, noarchive`，robots 全站禁止抓取；规范地址与站点地图仍使用 `https://www.kugni.com`。这不等于完成正式 HTTPS 上线。域名解析就绪后安装证书，切换 `ENVIRONMENT=production`、`COOKIE_SECURE=true` 和 HTTPS 来源，再启用域名 vhost；正式域名不使用预览的禁止收录设置。
+
+预览邮件的密码重置与通知链接使用 `BROWSER_ORIGIN`，不受尚未解析的正式域名影响；正式环境使用 `SITE_URL`。这与 canonical、站点地图的正式地址配置相互独立。
+
+服务器实际通过 PostgreSQL 17 迁移、资料导入、加密凭证、管理登录、匿名访问拦截、内网目标拦截，以及真实 worker 检测与内部报告验证。API 和数据库仅 Docker 内网访问，Web 仅绑定宿主回环地址；其他站点保持运行。
 
 ## 检测、邮件与权益
 
@@ -40,12 +61,10 @@ docker compose --env-file production.env up -d --build
 
 公告、渠道和模型报价采集要求见 [STATION-SOURCES.md](STATION-SOURCES.md) 与 [DATA-OPERATIONS.md](DATA-OPERATIONS.md)。保持 worker 常驻；当前17家每日任务，其中9家启用报价同步。公开来源按任务选择直连或配置的采集代理；登录来源绑定加密保存的账号和会话。代理使用 `STATION_SOURCE_PROXY_URL`，DoH使用 `STATION_SOURCE_DNS_URL`；部署时填写实际可达出口。免费英文翻译可另设 `TRANSLATION_PROXY_URL`，留空复用采集代理。健康面板不发送通知。全站 SEO 已配置北京时间每日06:20，支持问题批量复检。
 
-至少备份 PostgreSQL 数据、上传卷、`production.env` 中的加密主密钥。不要只备份数据库而丢失 ENCRYPTION_KEY。
+服务器已启用 17 家元数据定时任务，9 家有渠道数据、9 家同步模型报价。迁移先暂停所有调度，`python -m app.database_transfer resume-metadata` 仅恢复元数据和 SEO 调度，计算未来执行时间，不补跑旧队列、不重发积压邮件。旧付费检测计划保留暂停，可在后台核对额度和目标后启用。源登录会话继续加密复用，过期正常续期；不绕过验证码、二次验证或访问挑战。
 
-```bash
-docker compose --env-file production.env exec -T db pg_dump -U kugni -d kugni -Fc > kugni.dump
-# 恢复前先停 API/worker，在空数据库中恢复，避免覆盖正在写入的业务库。
-docker compose --env-file production.env exec -T db pg_restore -U kugni -d kugni --no-owner < kugni.dump
-```
+root 可运行 `bash /opt/kugni/current/scripts/server-backup.sh`。`/etc/cron.d/kugni-backup` 每日北京时间 03:40 调用同一脚本，备份数据库、上传文件、GeoIP、加密配置和发布位置，生成 SHA-256，保留近 7 天。目录和文件仅 root 可读，另保存本机副本；备份包含解密密钥，不能放入公开下载或 Git。
+
+运行 `bash /opt/kugni/current/scripts/server-restore-drill.sh /opt/kugni/backups/kugni-<UTC时间>.tgz` 可校验摘要、在独立临时库执行 `pg_restore --exit-on-error`、检查核心表并验证文件包可读取，完成后仅移除临时库。实际切换恢复必须先暂停写入、保留原库并在新库验证，不能直接覆盖线上库。
 
 升级先备份，再重建镜像并运行迁移。保留原镜像和备份；迁移更改需要新增 Alembic 版本，不要在现有线上版本中直接改表。

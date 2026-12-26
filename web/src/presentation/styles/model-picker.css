@@ -114,6 +114,12 @@
     background: var(--paper);
     z-index: 1;
   }
+  .public-model-menu-anchored > .public-model-field {
+    background: var(--soft);
+  }
+  .public-model-menu-anchored .public-model-caption {
+    position: static;
+  }
   .public-model-note {
     border-top: 1px solid var(--quiet-line);
   }

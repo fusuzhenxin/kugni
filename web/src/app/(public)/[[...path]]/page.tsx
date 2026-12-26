@@ -18,18 +18,20 @@ export async function generateMetadata({
     "/" + ((await params).path || []).join("/"),
   );
   const query = await searchParams;
+  // The homepage is a fixed preview; full pagination belongs to the directory.
+  const pageNumber = path === "/" ? undefined : query.page;
   const seo = await getPublicSEO(path);
   const english = locale === "en";
   const copy = english ? seo.english : seo;
   let title = copy.title;
-  if (query.page && query.page !== "1")
+  if (pageNumber && pageNumber !== "1")
     title += english
-      ? " · Page " + String(query.page).slice(0, 5)
-      : " · 第 " + String(query.page).slice(0, 5) + " 页";
+      ? " · Page " + String(pageNumber).slice(0, 5)
+      : " · 第 " + String(pageNumber).slice(0, 5) + " 页";
   const url =
     canonical(localePath(path, locale)) +
-    (query.page && query.page !== "1"
-      ? "?page=" + encodeURIComponent(String(query.page))
+    (pageNumber && pageNumber !== "1"
+      ? "?page=" + encodeURIComponent(String(pageNumber))
       : "");
   const filtered = !!(
     query.q ||

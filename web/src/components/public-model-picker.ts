@@ -9,7 +9,7 @@ const chevron =
   '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>';
 const fallback =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg>';
-type Choice = { id: string; brand: string; label: string };
+type Choice = { id: string; name: string; brand: string; label: string };
 
 // Enhance server-rendered inputs; their native datalists remain usable without JS.
 export function enhanceModelPickers(
@@ -21,6 +21,11 @@ export function enhanceModelPickers(
     "[data-model-picker]",
   )) {
     const field = input.closest<HTMLElement>("[data-model-field]")!;
+    const anchor = field.closest<HTMLElement>("[data-model-picker-anchor]");
+    const trigger = anchor?.querySelector<HTMLButtonElement>(
+      "[data-model-picker-trigger]",
+    );
+    const picker = trigger && anchor ? anchor : field;
     const listId = input.getAttribute("list")!;
     const datalist = field.querySelector<HTMLDataListElement>("datalist")!;
     const mark = field.querySelector<HTMLElement>("[data-model-mark]")!;
@@ -37,16 +42,25 @@ export function enhanceModelPickers(
     options.setAttribute("aria-label", input.getAttribute("aria-label")!);
     const note = document.createElement("p");
     note.className = "public-model-note";
-    note.textContent = t("可直接填写模型 ID；可用型号以当前 Key 为准");
+    note.textContent =
+      field.dataset.modelHint ||
+      t("可直接填写模型 ID；可用型号以当前 Key 为准");
     menu.append(caption, options, note);
-    field.append(menu);
-    const toggle = document.createElement("button");
-    toggle.type = "button";
-    toggle.className = "public-model-toggle";
-    toggle.innerHTML = chevron;
-    toggle.setAttribute("aria-label", t("展开模型列表"));
+    picker.append(menu);
+    const toggle = trigger ?? document.createElement("button");
+    if (trigger) {
+      menu.classList.add("public-model-menu-anchored");
+      menu.prepend(field);
+      trigger.hidden = false;
+    } else {
+      toggle.type = "button";
+      toggle.className = "public-model-toggle";
+      toggle.innerHTML = chevron;
+      toggle.setAttribute("aria-label", t("展开模型列表"));
+      field.append(toggle);
+    }
     toggle.setAttribute("aria-controls", options.id);
-    field.append(toggle);
+    toggle.setAttribute("aria-expanded", "false");
     input.removeAttribute("list");
     input.setAttribute("role", "combobox");
     input.setAttribute("aria-autocomplete", "list");
@@ -62,6 +76,7 @@ export function enhanceModelPickers(
       choices = groupModelChoices(
         [...datalist.options].map((option) => ({
           id: option.value,
+          name: option.dataset.name || option.value,
           brand: option.dataset.brand || modelBrand(option.value)?.key || "",
           label: option.label,
         })),
@@ -72,7 +87,7 @@ export function enhanceModelPickers(
     };
     const position = () => {
       if (!open) return;
-      const viewport = layoutViewport(field);
+      const viewport = layoutViewport(trigger ?? field);
       const { rect } = viewport;
       const width = Math.min(Math.max(rect.width, 360), viewport.width - 24);
       const below = viewport.height - rect.bottom - 18,
@@ -83,8 +98,9 @@ export function enhanceModelPickers(
       const height = Math.max(0, Math.min(360, down ? below : above));
       menu.style.width = width + "px";
       menu.style.maxHeight = height + "px";
+      const left = trigger ? rect.left + rect.width - width : rect.left;
       menu.style.left =
-        Math.max(12, Math.min(rect.left, viewport.width - width - 12)) + "px";
+        Math.max(12, Math.min(left, viewport.width - width - 12)) + "px";
       menu.style.top = down
         ? rect.bottom + 6 + "px"
         : Math.max(12, rect.top - Math.min(menu.scrollHeight, height) - 6) +
@@ -98,15 +114,14 @@ export function enhanceModelPickers(
       input.removeAttribute("aria-activedescendant");
       toggle.setAttribute("aria-expanded", "false");
     };
+    const toggleFocus = () => (trigger ?? input).focus({ preventScroll: true });
     const select = (choice: Choice) => {
       input.value = choice.id;
       updateMark();
-      close();
-      input.focus({ preventScroll: true });
-      input.dispatchEvent(new Event("input", { bubbles: true }));
+      if (!trigger) input.dispatchEvent(new Event("input", { bubbles: true }));
       input.dispatchEvent(new Event("change", { bubbles: true }));
-      // The input event updates its mark but must not reopen the selected list.
       close();
+      toggleFocus();
     };
     const highlight = (index: number) => {
       active = index;
@@ -125,6 +140,7 @@ export function enhanceModelPickers(
         item.className = "public-model-option";
         item.id = options.id + "-" + index;
         item.dataset.index = String(index);
+        item.dataset.modelId = choice.id;
         item.setAttribute("role", "option");
         item.setAttribute("aria-selected", String(choice.id === input.value));
         const icon = document.createElement("span");
@@ -133,10 +149,11 @@ export function enhanceModelPickers(
           modelBrandIcon(choice.id, "brand-icon", choice.brand) || fallback;
         const name = document.createElement("span");
         name.className = "public-model-option-name";
-        name.textContent = choice.id;
+        name.textContent = choice.name;
         const brand = document.createElement("small");
-        brand.textContent =
-          modelBrand(choice.id, choice.brand)?.label || t("其他模型");
+        brand.textContent = field.dataset.modelHint
+          ? choice.label
+          : modelBrand(choice.id, choice.brand)?.label || t("其他模型");
         name.append(brand);
         const check = document.createElement("span");
         check.className = "public-model-check";
@@ -150,7 +167,9 @@ export function enhanceModelPickers(
           " · " +
           matches.length +
           (matches.length > limit ? " · " + t("向下滚动查看更多") : "")
-        : t("未找到匹配型号，可直接使用输入的 ID");
+        : field.dataset.modelRestricted
+          ? t("未找到标准型号，请搜索模型目录中的名称或 ID")
+          : t("未找到匹配型号，可直接使用输入的 ID");
       input.removeAttribute("aria-activedescendant");
       active = -1;
       position();
@@ -160,7 +179,15 @@ export function enhanceModelPickers(
       matches = choices.filter(
         (choice) =>
           !query ||
-          (choice.id + " " + choice.brand + " " + choice.label)
+          (
+            choice.id +
+            " " +
+            choice.name +
+            " " +
+            choice.brand +
+            " " +
+            choice.label
+          )
             .toLowerCase()
             .includes(query),
       );
@@ -190,6 +217,7 @@ export function enhanceModelPickers(
       (event) => {
         if (event.key === "Escape") {
           close();
+          if (trigger) toggleFocus();
           return;
         }
         if (event.key === "Tab") {
@@ -223,12 +251,34 @@ export function enhanceModelPickers(
     toggle.addEventListener(
       "click",
       () => {
-        input.focus({ preventScroll: true });
+        if (!trigger) toggleFocus();
         if (open) close();
         else show();
       },
       { signal },
     );
+    if (trigger) {
+      trigger.addEventListener(
+        "keydown",
+        (event) => {
+          if (event.key === "Escape") close();
+          if (event.key !== "ArrowDown") return;
+          event.preventDefault();
+          if (!open) show();
+          input.focus({ preventScroll: true });
+          if (matches.length) highlight(0);
+        },
+        { signal },
+      );
+      input.addEventListener(
+        "invalid",
+        () => {
+          if (!open) show();
+          input.focus({ preventScroll: true });
+        },
+        { signal },
+      );
+    }
     menu.addEventListener(
       "pointerdown",
       (event) => {
@@ -243,14 +293,14 @@ export function enhanceModelPickers(
     menu.addEventListener(
       "click",
       (event) => {
-        // The homepage field lives inside a label. Cancel its default click
-        // forwarding so choosing an option does not reopen the input menu.
-        event.preventDefault();
-        event.stopPropagation();
         const item = (event.target as HTMLElement).closest<HTMLElement>(
           "[data-index]",
         );
-        if (item) select(matches[Number(item.dataset.index)]);
+        if (item) {
+          event.preventDefault();
+          event.stopPropagation();
+          select(matches[Number(item.dataset.index)]);
+        }
       },
       { signal },
     );
@@ -272,14 +322,14 @@ export function enhanceModelPickers(
     document.addEventListener(
       "pointerdown",
       (event) => {
-        if (!field.contains(event.target as Node)) close();
+        if (!picker.contains(event.target as Node)) close();
       },
       { signal },
     );
     document.addEventListener(
       "focusin",
       (event) => {
-        if (!field.contains(event.target as Node)) close();
+        if (!picker.contains(event.target as Node)) close();
       },
       { signal },
     );
@@ -299,8 +349,13 @@ export function enhanceModelPickers(
     cleanup.push(() => {
       close();
       controller.abort();
+      if (trigger) {
+        menu.before(field);
+        trigger.hidden = true;
+        trigger.removeAttribute("aria-controls");
+        trigger.removeAttribute("aria-expanded");
+      } else toggle.remove();
       menu.remove();
-      toggle.remove();
       input.setAttribute("list", listId);
       for (const attr of [
         "role",

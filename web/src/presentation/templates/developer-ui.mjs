@@ -221,7 +221,7 @@ export default function create(window) {
     <div class="developer-setup">
      <div class="developer-clients" id="developer-client" role="group" aria-label="选择 AI 客户端">${clients.map(([name, brand], i) => `<button type="button" data-developer-client="${name}" aria-pressed="${i === 0}" aria-controls="developer-connection">${clientMark(brand)}<strong>${name}</strong></button>`).join("")}</div>
      <div class="developer-connection" id="developer-connection"><div class="developer-connection-heading"><span>让 <b id="developer-current-client">Codex</b> 读取 KUGNI 资料</span><span id="developer-install-copy">${copyButton(prompt(clients[0][0]), "复制接入说明")}</span></div><p id="developer-install-prompt" class="developer-prompt">${esc(prompt(clients[0][0]))}</p></div>
-     <details class="developer-manual"><summary>手动接入与 MCP 状态 <span>+</span></summary><div><p>将 <a href="/agent-kit/install.md" target="_blank" rel="noopener">接入指南</a> 发给 Agent，或直接读取下面的 JSON 资料。当前提供静态快照、文档与查询 Skills；远程 MCP 尚未接入。</p></div></details>
+     <details class="developer-manual"><summary>手动接入与 MCP 状态 <span>+</span></summary><div><p>将 <a href="/agent-kit/install.md" target="_blank" rel="noopener">接入指南</a> 发给 Agent，或直接读取下面的 JSON 资料。公开文档和 JSON 随已发布资料更新；远程 MCP 尚未接入。</p></div></details>
     </div>
    </div>
   </section>

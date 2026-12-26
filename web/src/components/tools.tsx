@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, send } from "@/lib/client-api";
+import { copyText } from "@/lib/clipboard.mjs";
 import { dateText, text, type Entity } from "@/lib/types";
 import { useAuth } from "./providers";
 import { LoginRequired } from "./account-page";
@@ -383,8 +384,8 @@ function ReportView({ report: r }: { report: ReportData }) {
       const result = await send<{ url: string }>(
         "/tests/reports/" + r.id + "/share/",
       );
-      await navigator.clipboard.writeText(location.origin + result.url);
-      setMessage("分享链接已复制");
+      const copied = await copyText(location.origin + result.url);
+      setMessage(copied === "copied" ? "分享链接已复制" : "请手动复制");
     } catch (e) {
       setError((e as Error).message);
     }

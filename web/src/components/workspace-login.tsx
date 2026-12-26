@@ -255,7 +255,7 @@ export function WorkspaceLogin({ surface }: { surface: Surface }) {
         </div>
         <div className="workspace-help">
           <span>仅限已授权账户登录</span>
-          <Link href="/auth/forgot-password/">忘记密码？</Link>
+          <Link href="/auth/password-reset/">忘记密码？</Link>
         </div>
         <ErrorMessage error={error} />
         <button

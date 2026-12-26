@@ -24,6 +24,18 @@ def slot(db, station_id):
     return db.scalar(select(Record).where(Record.module == 'translations', Record.data['recordId'].as_string() == station_id))
 
 
+def test_obsolete_generated_ui_sources_are_removed_without_touching_manual_or_content(client):
+    with SessionLocal() as db:
+        for identity, parent, manual in [('obsolete-ui-auto', 'ui', False), ('obsolete-ui-manual', 'ui', True), ('unchanged-content-slot', 'content-fixture', False)]:
+            db.add(Record(id=identity, module='translations', name='fixture', status='待翻译', data={'recordId': parent, 'source': '已经移除的界面样例文字-' + identity, 'manual': manual}))
+        db.commit()
+        sync_all(db)
+        db.commit()
+        assert db.get(Record, 'obsolete-ui-auto') is None
+        assert db.get(Record, 'obsolete-ui-manual') is not None
+        assert db.get(Record, 'unchanged-content-slot') is not None
+
+
 def test_edit_publishes_chinese_and_queues_english_without_network(client):
     station_id = fixture_station()
     login(client)

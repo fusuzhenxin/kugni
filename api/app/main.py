@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from . import admin, analytics, auth, commerce, email_verification, files, member, operations, password_reset, public, testing
+from . import admin, advertising, analytics, auth, commerce, email_change, email_verification, files, lottery, member, network_detector, operations, password_reset, public, station_visits, testing
 from .config import settings
 from .db import SessionLocal
 
@@ -21,11 +21,12 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title='KUGNI API', version='1.0.0', lifespan=lifespan, docs_url='/docs' if settings().environment != 'production' else None, redoc_url=None)
+app = FastAPI(title='KUGNI API', version='1.0.0', lifespan=lifespan, docs_url='/docs' if settings().environment == 'development' else None, redoc_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=[settings().browser_origin, settings().site_url], allow_credentials=True, allow_methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allow_headers=['Content-Type', 'X-CSRF-Token'])
-for routes in [auth.router, email_verification.router, password_reset.router, public.router, member.router, admin.router, operations.router, analytics.router, testing.router, commerce.router, files.router]:
+for routes in [auth.router, email_verification.router, password_reset.router, email_change.router, public.router, station_visits.router, member.router, admin.router, operations.router, advertising.router, analytics.router, testing.router, commerce.router, files.router, network_detector.router]:
     app.include_router(routes, prefix='/api/v1')
 app.mount('/uploads', StaticFiles(directory=str(Path(settings().storage_dir) / 'uploads'), check_dir=False), name='uploads')
+app.include_router(lottery.router, prefix='/api/v1')
 
 
 @app.middleware('http')

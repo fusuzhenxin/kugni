@@ -19,11 +19,16 @@ from .db import SessionLocal
 from .models import Record, now
 
 FIELDS = {
+    'lottery-rounds': ['name', 'description', 'prizeName', 'prizeValue'],
+    'free-resources': ['name', 'summary', 'benefit', 'eligibility', 'validity', 'resourceCategory'],
     'model-directory': ['name', 'summary', 'modelLabels', 'englishFallback'],
     'model-packages': ['name', 'summary', 'plans'],
-    'stations': ['name', 'summary', 'description', 'promo', 'tags', 'seoTitle', 'seoDescription', 'channelLabels', 'pricingLabels'],
+    'stations': ['name', 'summary', 'description', 'promo', 'listBenefit', 'signupBonus', 'tags', 'seoTitle', 'seoDescription', 'channelLabels', 'pricingLabels'],
     'models': ['name', 'summary', 'description'],
     'categories': ['name', 'title', 'description'],
+    'points-rules': ['name', 'description'],
+    'site-announcement': ['name', 'body', 'buttonText'],
+    'rewards': ['name', 'brand', 'badge', 'description', 'deadlineNote'],
     'page-content': ['name', 'title', 'description', 'keywords', 'faq', 'document'],
     'articles': ['name', 'summary', 'body', 'seoTitle', 'seoDescription'],
     'seo': ['name', 'title', 'description', 'keywords'],
@@ -120,7 +125,14 @@ def sync_all(db):
     for record in db.scalars(select(Record).where(Record.module.in_(list(FIELDS)))):
         sync_record(db, record, dictionary)
     path = SHARED / 'locales' / 'sources.json'
-    for source in json.loads(path.read_text(encoding='utf-8')) if path.exists() else []:
+    sources = set(json.loads(path.read_text(encoding='utf-8')) if path.exists() else [])
+    obsolete = [row for row in db.scalars(select(Record).where(Record.module == 'translations', Record.data['recordId'].as_string() == 'ui'))
+                if row.data.get('source') not in sources and not row.data.get('manual')]
+    for row in obsolete: db.delete(row)
+    if obsolete:
+        from .cache import enqueue_invalidation
+        enqueue_invalidation(db, 'translations')
+    for source in sources:
         if source in dictionary:
             continue
         identity = 'tr-ui-' + fingerprint(source)[:44]
@@ -135,22 +147,23 @@ def sync_all(db):
 def public_bundle(db):
     """Return current public translations only; stale/private data stays private."""
     public_ids = {'ui', *db.scalars(select(Record.id).where(Record.module.in_(list(FIELDS)), Record.status.in_(PUBLIC_STATUSES)))}
-    dictionary, pending = {}, set()
+    dictionary, pending, interface_sources = {}, set(), set()
     for row in db.scalars(select(Record).where(Record.module == 'translations')):
         data = row.data
         if data.get('recordId') in public_ids:
+            if data.get('recordId') == 'ui': interface_sources.add(data['source'])
             if row.status == '已翻译' and data.get('sourceHash') == data.get('translatedHash'):
                 dictionary[data['source']] = data['translation']
             else:
                 pending.add(data['source'])
-    return {'locale': 'en', 'dictionary': dictionary, 'pendingSources': sorted(pending - dictionary.keys())}
+    return {'locale': 'en', 'dictionary': dictionary, 'pendingSources': sorted(pending - dictionary.keys()), 'interfaceSources': sorted(interface_sources)}
 
 
 def valid_translation(source, translated):
     if not isinstance(translated, str) or not translated.strip() or HAN.search(translated): return False
     if translated.strip() == source.strip(): return False
     # Do not silently corrupt public links or replace them with hallucinated URLs.
-    urls = lambda text: {value.rstrip('.,;:!?') for value in re.findall(r'https?://[^\s<>"\u3000\u3400-\u9fff，。；！？、（）【】)\]]+', text)}
+    urls = lambda text: {value.rstrip('.,;:!?') for value in re.findall(r'https?://[^\s<>"`“”‘’\u3000\u3400-\u9fff，。；！？、（）【】)\]]+', text)}
     return urls(source) == urls(translated)
 
 

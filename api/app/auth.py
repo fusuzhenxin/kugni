@@ -95,6 +95,7 @@ class ProfileBody(BaseModel):
 
 @router.patch('/profile/')
 def profile(body: ProfileBody, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    if len(body.name.strip()) < 2: raise HTTPException(422, '昵称至少 2 个可见字符')
     if body.avatar and not body.avatar.startswith('/uploads/'):
         raise HTTPException(422, '请先上传头像')
     user.name = body.name.strip()

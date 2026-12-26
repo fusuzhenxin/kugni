@@ -63,7 +63,9 @@ export default function create(window) {
           ["API 价格对比", "#/prices"],
           ["模型套餐", "#/coding-plans"],
           ["申请收录", "#/submit"],
-          ["福利广场", "#/benefits"],
+          ["免费羊毛", "#/free-resources"],
+          ["免费抽奖", "#/free-resources/giveaways"],
+          ["免费兑换码", "#/free-resources/redeem-codes"],
         ],
       ],
       [
@@ -95,6 +97,7 @@ export default function create(window) {
         "联系我们",
         [
           ["关于 KUGNI", "#/about"],
+          ["指南与评测", "#/articles"],
           ["联系我们", "#/contact"],
           ["商务合作", "#/sponsor"],
         ],

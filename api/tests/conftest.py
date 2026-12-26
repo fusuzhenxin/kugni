@@ -5,7 +5,7 @@ import pytest
 from cryptography.fernet import Fernet
 
 _tmp = tempfile.TemporaryDirectory(prefix='kugni-tests-')
-os.environ.update(DATABASE_URL='sqlite:///' + (Path(_tmp.name) / 'test.db').as_posix(), ENVIRONMENT='development', SECRET_KEY='test-secret-' * 5, REVALIDATE_SECRET='test-revalidate-' * 4, ENCRYPTION_KEY=Fernet.generate_key().decode(), BOOTSTRAP_PASSWORD='KugniTest!2026', BROWSER_ORIGIN='http://testserver', WEB_INTERNAL_URL='http://127.0.0.1:1', STORAGE_DIR=_tmp.name)
+os.environ.update(DATABASE_URL='sqlite:///' + (Path(_tmp.name) / 'test.db').as_posix(), ENVIRONMENT='development', SECRET_KEY='test-secret-' * 5, REVALIDATE_SECRET='test-revalidate-' * 4, ENCRYPTION_KEY=Fernet.generate_key().decode(), BOOTSTRAP_PASSWORD='KugniTest!2026', BROWSER_ORIGIN='http://testserver', WEB_INTERNAL_URL='http://127.0.0.1:1', STORAGE_DIR=_tmp.name, SMTP_HOST='', SMTP_FROM='', SMTP_USER='', SMTP_PASSWORD='')
 
 from fastapi.testclient import TestClient
 from app.db import Base, engine, SessionLocal

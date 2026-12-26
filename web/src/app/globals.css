@@ -10,6 +10,7 @@
   --line: #e4eaf3;
   --soft: #f5f7fb;
   --accent: #3868ef;
+  --blue: var(--accent);
   --accent-soft: #eef3ff;
   --orange: #e69236;
   --green: #24866e;

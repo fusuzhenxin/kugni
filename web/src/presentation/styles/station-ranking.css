@@ -1,0 +1,30 @@
+@scope (.public-site) {
+  .station-ranking {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 3px 7px;
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .station-ranking b {
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 650;
+  }
+  .station-ranking.is-pending b {
+    color: var(--muted);
+  }
+  .station-ranking time {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .station-ranking.is-pending > span {
+    font-size: 12px;
+  }
+  .provider-identity .station-ranking {
+    max-width: 100%;
+  }
+}

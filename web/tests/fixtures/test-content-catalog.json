@@ -1,0 +1,234 @@
+{
+  "modules": [
+    {
+      "key": "candy-questions",
+      "title": "糖果测试题库",
+      "path": "/admin/tests/candy-questions/",
+      "group": "中转站测试",
+      "icon": "book",
+      "kind": "collection",
+      "surface": "platform",
+      "store": "candy-questions",
+      "permission": "platform.candy-questions",
+      "fields": [
+        {
+          "key": "name",
+          "label": "题目标题",
+          "required": true
+        },
+        {
+          "key": "category",
+          "label": "题目分类",
+          "type": "select",
+          "options": [
+            "迷惑辨析",
+            "数量关系",
+            "约束求解",
+            "演绎推理"
+          ],
+          "required": true
+        },
+        {
+          "key": "question",
+          "label": "题目正文",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "key": "optionA",
+          "label": "选项 A",
+          "required": true
+        },
+        {
+          "key": "optionB",
+          "label": "选项 B",
+          "required": true
+        },
+        {
+          "key": "optionC",
+          "label": "选项 C",
+          "required": true
+        },
+        {
+          "key": "optionD",
+          "label": "选项 D",
+          "required": true
+        },
+        {
+          "key": "correctAnswer",
+          "label": "标准答案",
+          "type": "select",
+          "options": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ],
+          "required": true
+        },
+        {
+          "key": "explanation",
+          "label": "答案解析",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "key": "sort",
+          "label": "出题顺序",
+          "type": "number",
+          "help": "数字越小越先出题，同序号按创建时间排序。"
+        },
+        {
+          "key": "maxTokens",
+          "label": "回答 token 上限",
+          "type": "token-limit",
+          "inherit": true,
+          "help": "可继承默认、选择无上限或填写至少 16 的整数。仅用于后台计划，前台用户测试由上游决定输出量。"
+        },
+        {
+          "key": "status",
+          "label": "题目状态",
+          "type": "select",
+          "options": [
+            "启用",
+            "停用"
+          ],
+          "required": true
+        }
+      ],
+      "columns": [
+        {
+          "key": "name",
+          "label": "题目"
+        },
+        {
+          "key": "category",
+          "label": "分类"
+        },
+        {
+          "key": "correctAnswer",
+          "label": "标准答案"
+        },
+        {
+          "key": "sort",
+          "label": "顺序"
+        },
+        {
+          "key": "status",
+          "label": "状态"
+        }
+      ],
+      "actions": [
+        "create",
+        "view",
+        "edit",
+        "delete",
+        "bulkEdit",
+        "bulkDelete"
+      ],
+      "bulkActions": [
+        "edit",
+        "delete"
+      ],
+      "bulkFields": [
+        "status",
+        "category",
+        "sort"
+      ],
+      "description": "维护糖果测试题目、A–D 选项、标准答案、解析和顺序；最多启用 100 题。保存影响后续创建的任务，运行中和历史报告保留原版本。"
+    },
+    {
+      "key": "test-prompts",
+      "title": "测试提示词",
+      "path": "/admin/tests/prompts/",
+      "group": "中转站测试",
+      "icon": "code",
+      "kind": "collection",
+      "surface": "platform",
+      "store": "test-prompts",
+      "permission": "platform.test-prompts",
+      "fields": [
+        {
+          "key": "name",
+          "label": "配置名称",
+          "required": true
+        },
+        {
+          "key": "promptTemplate",
+          "label": "提示词模板",
+          "type": "textarea",
+          "required": true,
+          "help": "糖果测试保留 {question} 和 {options}；鹈鹕测试保留 {verification_code}。变量由系统替换，其他文字按原样发送。鹈鹕输出仍需为完整 SVG。"
+        },
+        {
+          "key": "maxTokens",
+          "label": "默认输出 token 上限",
+          "type": "token-limit",
+          "required": true,
+          "help": "无上限表示本站不额外限制；自定义需至少 16。仅用于后台计划，前台用户测试统一无上限。"
+        },
+        {
+          "key": "referenceNotes",
+          "label": "参考答案 / 效果说明",
+          "type": "textarea",
+          "help": "后台参考说明，不会作为答案发送给模型。鹈鹕画面仍由读者查看，不自动评分。"
+        }
+      ],
+      "columns": [
+        {
+          "key": "name",
+          "label": "测试"
+        },
+        {
+          "key": "outputLimitLabel",
+          "label": "默认 token 上限"
+        },
+        {
+          "key": "updated",
+          "label": "最近修改"
+        }
+      ],
+      "actions": [
+        "view",
+        "edit"
+      ],
+      "bulkActions": [],
+      "bulkFields": [],
+      "description": "修改糖果答题与鹈鹕骑车提示词及输出上限。保存后新任务自动使用新版本，不需要重新部署；预览不发起模型请求。"
+    }
+  ],
+  "permissions": [],
+  "actions": {
+    "bulkEdit": "批量修改",
+    "bulkDelete": "批量删除",
+    "bulkApprove": "批量通过",
+    "bulkReject": "批量驳回",
+    "bulkRun": "批量运行",
+    "bulkPause": "批量启停",
+    "bulkCancel": "批量取消",
+    "bulkRetry": "批量重试",
+    "bulkAcknowledge": "批量确认",
+    "bulkResolve": "批量解决",
+    "read": "查看",
+    "view": "详情",
+    "create": "新增",
+    "edit": "编辑",
+    "delete": "删除",
+    "export": "导出",
+    "approve": "通过",
+    "reject": "驳回",
+    "pay": "付款",
+    "run": "运行",
+    "pause": "启停",
+    "cancel": "取消执行",
+    "retry": "重试",
+    "acknowledge": "确认告警",
+    "resolve": "解决",
+    "share": "分享",
+    "sync": "同步账户",
+    "bulkSync": "批量同步账户",
+    "calibrate": "采集校准",
+    "recheck": "重新检查",
+    "bulkRecheck": "批量复检"
+  }
+}

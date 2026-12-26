@@ -20,13 +20,17 @@ def free_batch(sources):
 def process_batch(translator=None):
     with SessionLocal() as db:
         provider = db.get(Record, 'translation-provider')
-        if translator is None and provider and provider.data.get('nextAttempt', '') > now().isoformat(): return False
         reused = reuse_translations(db)
         db.commit()
+        if translator is None and provider and provider.data.get('nextAttempt', '') > now().isoformat(): return bool(reused)
         public = {'ui', *db.scalars(select(Record.id).where(Record.module.in_(FIELDS), Record.status.in_(PUBLIC_STATUSES)))}
+        # A temporary provider outage must not permanently strand English pages
+        # after six attempts. Keep retrying eligible text with capped backoff;
+        # oversized content still requires editorial review.
         rows = [r for r in db.scalars(select(Record).where(Record.module == 'translations',
                     Record.status.in_(['待翻译', '翻译失败', '翻译中'])))
-                if r.data.get('recordId') in public and not r.data.get('manual') and r.data.get('attempts', 0) < 6
+                if r.data.get('recordId') in public and not r.data.get('manual')
+                and (r.data.get('attempts', 0) < 6 or len(r.data.get('source', '')) <= 18000)
                 and r.data.get('nextAttempt', '') <= now().isoformat()
                 and (r.status != '翻译中' or r.updated_at < now() - timedelta(minutes=5))]
         def priority(row):
@@ -75,7 +79,7 @@ def process_batch(translator=None):
             valid = not failure and valid_translation(lease['source'], translated)
             message = failure or ('' if valid else '译文残留中文或链接发生变化，请人工校对')
             row.data = {**row.data, 'attempts': attempts, 'error': message,
-                'nextAttempt': (now() + timedelta(minutes=min(360, 5 * 2 ** (attempts - 1)))).isoformat() if not valid else ''}
+                'nextAttempt': (now() + timedelta(minutes=min(360, 5 * 2 ** min(attempts - 1, 7)))).isoformat() if not valid else ''}
             row.status = '已翻译' if valid else '翻译失败'
             if valid:
                 row.data = {**row.data, 'translation': translated.strip(), 'translatedHash': lease['digest']}

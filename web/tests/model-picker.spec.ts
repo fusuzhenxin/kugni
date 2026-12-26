@@ -7,6 +7,8 @@ test("model picker includes published IDs, brand icons, search and custom input"
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
+  await page.getByRole("button", { name: "接口检测", exact: true }).click();
+  const trigger = page.locator(".home-test-more");
   const input = page.locator("#home-model");
   await expect(input).toHaveAttribute("role", "combobox");
   expect(
@@ -36,7 +38,7 @@ test("model picker includes published IDs, brand icons, search and custom input"
   );
   expect(groups.slice(0, 3)).toEqual(["GPT", "Claude", "Gemini"]);
   expect(new Set(groups).size).toBe(groups.length);
-  await input.click();
+  await trigger.click();
   const menu = page.locator(".public-model-menu:popover-open");
   let shown = await menu.locator('[role="option"]').count();
   while (shown < ids.length) {
@@ -67,6 +69,7 @@ test("model picker includes published IDs, brand icons, search and custom input"
     ["grok", "Grok"],
     ["claude", "Claude"],
   ]) {
+    await trigger.click();
     await input.fill(query);
     const option = page
       .locator(".public-model-option")
@@ -94,14 +97,16 @@ test("model picker includes published IDs, brand icons, search and custom input"
       brand,
     );
   }
+  await trigger.click();
   await input.fill("qwen");
   await input.press("ArrowDown");
   await expect(input).toHaveAttribute("aria-activedescendant", /listbox-0$/);
   await input.press("Enter");
   await expect(input).toHaveValue(/qwen/i);
-  await input.click();
+  await trigger.click();
   await input.press("Escape");
   await expect(input).toHaveAttribute("aria-expanded", "false");
+  await trigger.click();
   await input.fill("custom-private-model-id");
   await expect(page.locator(".public-model-caption")).toContainText(
     "未找到匹配型号",
@@ -152,6 +157,11 @@ test("all detection pages share icons and usable popovers in both languages and 
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path);
+      const home = path === "/" || path === "/en/";
+      if (home)
+        await page
+          .getByRole("button", { name: path === "/" ? "接口检测" : "API testing", exact: true })
+          .click();
       const input = page.locator("[data-model-picker]").first();
       await expect(input).toHaveAttribute("role", "combobox");
       for (const theme of ["light", "dark"]) {
@@ -161,6 +171,7 @@ test("all detection pages share icons and usable popovers in both languages and 
             (node, theme) => node.setAttribute("data-theme", theme),
             theme,
           );
+        if (home) await page.locator(".home-test-more").click();
         await input.fill("minimax");
         const menu = page.locator(".public-model-menu:popover-open");
         await expect(menu).toBeVisible();
@@ -172,11 +183,6 @@ test("all detection pages share icons and usable popovers in both languages and 
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBeLessThanOrEqual(width + 1);
-        if (path === "/")
-          await page.screenshot({
-            path: `../verification/model-picker-${width}-${theme}.png`,
-            animations: "disabled",
-          });
         if (path.startsWith("/en/"))
           expect(await menu.innerText()).not.toMatch(/[\u3400-\u9fff]/);
         await input.press("Escape");
@@ -191,35 +197,34 @@ test("model menus prefer a shorter downward list when the full menu cannot fit",
   for (const width of [1912, 1440, 390]) {
     await page.setViewportSize({ width, height: 956 });
     await page.goto("/");
+    await page.getByRole("button", { name: "接口检测", exact: true }).click();
+    const trigger = page.locator(".home-test-more");
     const input = page.locator("#home-model");
     await expect(input).toHaveAttribute("role", "combobox");
-    await input.scrollIntoViewIfNeeded();
+    await expect(input).toBeHidden();
+    await trigger.scrollIntoViewIfNeeded();
     // Keep only 240 visual pixels below the field even when page scale changes.
-    const bottom = await input.evaluate(
-      (node) =>
-        node.closest("[data-model-field]")!.getBoundingClientRect().bottom,
+    const bottom = await trigger.evaluate(
+      (node) => node.getBoundingClientRect().bottom,
     );
     const height = Math.round(bottom + 240);
     await page.setViewportSize({ width, height });
-    await input.click();
-    const field = await page
-      .locator("[data-model-field]")
-      .first()
-      .boundingBox();
+    const footer = page.locator(".home-test-footer");
+    const footerY = (await footer.boundingBox())!.y;
+    await trigger.click();
+    const field = await trigger.boundingBox();
     const menu = page.locator(".public-model-menu:popover-open");
     await expect(menu).toBeVisible();
     const box = await menu.boundingBox();
+    expect((await footer.boundingBox())!.y).toBe(footerY);
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width);
     expect(box!.y).toBeGreaterThanOrEqual(field!.y + field!.height + 5);
     expect(box!.y + box!.height).toBeLessThanOrEqual(height - 10);
     expect(box!.height).toBeLessThan(300);
     expect(
       await menu.evaluate((node) => node.scrollHeight > node.clientHeight),
     ).toBe(true);
-    if (width === 1912)
-      await page.screenshot({
-        path: "../verification/model-picker-downward.png",
-        animations: "disabled",
-      });
     await menu.evaluate((node) => {
       node.scrollTop = node.scrollHeight;
     });

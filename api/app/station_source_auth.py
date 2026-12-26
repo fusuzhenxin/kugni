@@ -17,7 +17,10 @@ from .testing import validate_target
 from .station_source_network import StationTLSContext, resolve_source_ip
 
 ACCOUNT_MODULE = 'station-source-accounts'
-ADAPTERS = ['Sub2API', 'Foxcode']
+ADAPTERS = ['Sub2API', 'Foxcode', 'New API', 'Yomi API', 'AuraLink', 'OpenOx']
+LOGIN_PATHS = {'Sub2API': '/api/v1/auth/login', 'Foxcode': '/api/auth/login',
+               'New API': '/api/user/login', 'Yomi API': '/api/user/login',
+               'AuraLink': '/customer-api/login', 'OpenOx': '/api/auth/login'}
 
 
 def root_url(value):
@@ -63,8 +66,10 @@ def validate_account(db, data, values, row=None):
     account = str(data.get('account') or '').strip()
     if not account: raise HTTPException(422, '请填写登录邮箱或用户名')
     changed = not row or account != auth.get('account') or bool(values.get('password')) or any(data.get(k) != row.data.get(k) for k in ['baseUrl', 'adapter'])
-    if values.get('password'): auth['password'] = values['password']
-    if not auth.get('password'): raise HTTPException(422, '首次保存需要填写登录密码')
+    if values.get('password'):
+        auth['password'] = values['password']
+        auth.pop('sessionOnly', None)
+    if not auth.get('password') and not auth.get('sessionOnly'): raise HTTPException(422, '首次保存需要填写登录密码')
     auth['account'] = account
     data['account'] = account
     if changed:
@@ -82,6 +87,7 @@ class ConsoleSession:
         self.persist = persist or (lambda state, error='': None)
         self.transport = transport
         self.login_error = None
+        self.blocked_reason = row.data.get('lastAuthError') or ''
         self.recovery_attempted = False
         self.proxy = settings().station_source_proxy_url if row.data.get('connection') == '配置的采集代理' else None
         self.pinned_ip = None
@@ -104,6 +110,12 @@ class ConsoleSession:
                    'Origin': self.base, 'Referer': self.base + '/'}
         if authenticated and self.session.get('accessToken'):
             headers['Authorization'] = 'Bearer ' + self.session['accessToken']
+        if authenticated and self.session.get('userId'):
+            headers['New-Api-User'] = str(self.session['userId'])
+        if self.adapter in ['Yomi API', 'New API'] and self.session.get('sessionId'):
+            headers['X-Auth-Session'] = self.session['sessionId']
+        if authenticated and self.adapter == 'AuraLink' and self.session.get('csrf'):
+            headers['X-CSRF-Token'] = self.session['csrf']
         cookies = [c for c in self.session.get('cookies', []) if not c.get('expires') or c['expires'] > now().replace(tzinfo=timezone.utc).timestamp()]
         # Cookies never leave this origin; destinations cannot be supplied by a response.
         if cookies: headers['Cookie'] = '; '.join(c['name'] + '=' + c['value'] for c in cookies if parsed.path.startswith(c.get('path') or '/'))
@@ -136,16 +148,16 @@ class ConsoleSession:
                             cookies.append({'name': name, 'value': morsel.value, 'path': path_value, 'expires': expiry})
                 self.session['cookies'] = cookies
                 if response.status_code >= 400 or response.is_redirect:
-                    if method == 'POST' and path.endswith('/auth/login'):
+                    if method == 'POST' and path == LOGIN_PATHS[self.adapter]:
                         try:
                             failure = json.loads(raw)
-                            message = str(failure.get('message') or failure.get('statusMessage') or failure.get('code') or '').lower()
+                            message = str(failure.get('message') or failure.get('error') or failure.get('statusMessage') or failure.get('code') or '').lower()
                         except (ValueError, AttributeError): message = ''
                         if any(s in message for s in ['turnstile', 'captcha', '验证码', '安全验证']):
                             raise HTTPException(409, '登录需要完成验证码或访问验证，请人工重新授权')
                         if any(s in message for s in ['2fa', 'two_factor', 'totp', '二次验证']):
                             raise HTTPException(409, '登录需要二次验证，请人工重新授权')
-                        if response.status_code == 401 or any(s in message for s in ['invalid credentials', 'invalid email or password', '账号或密码', '密码错误']):
+                        if response.status_code == 401 or any(s in message for s in ['invalid credentials', 'invalid email or password', '账号或密码', '用户名或密码', '密码错误']):
                             raise HTTPException(401, '登录账号或密码不正确，请修改保存的采集凭证')
                     # New exception contains no response body, cookies, or credentials.
                     raise HTTPException(response.status_code if response.status_code >= 400 else 409, '远端登录或采集接口返回 HTTP ' + str(response.status_code))
@@ -161,7 +173,16 @@ class ConsoleSession:
                     raise HTTPException(401, '远端登录会话已过期')
                 raise HTTPException(409, '远端拒绝请求，请核对账号权限或二次验证要求')
             return data.get('data')
-        if not isinstance(data, dict) or data.get('success') is False:
+        if isinstance(data, dict) and data.get('success') is False:
+            # New API commonly reports authentication errors with HTTP 200.
+            message = str(data.get('message') or data.get('code') or '').lower()
+            if any(s in message for s in ['未登录', '登录状态已过期', '无权进行此操作，未登录', 'auth_session_expired', 'token_expired']):
+                raise HTTPException(401, '远端登录会话已过期')
+            if any(s in message for s in ['captcha', 'turnstile', '验证码', '验证失败', '2fa', 'totp']):
+                raise HTTPException(409, '登录需要验证码或二次验证，请通过站方允许的方式重新授权')
+            if any(s in message for s in ['密码错误', '用户名或密码', '账号或密码', 'invalid credentials', 'invalid email or password']):
+                raise HTTPException(401, '登录账号或密码不正确，请修改保存的采集凭证')
+        if not isinstance(data, dict) or data.get('success') is False or data.get('error'):
             raise HTTPException(409, '远端拒绝请求，请核对账号权限或访问验证要求')
         return data.get('data', data)
 
@@ -176,16 +197,40 @@ class ConsoleSession:
             if data.get('refresh_token'): self.session['refreshToken'] = data['refresh_token']
             seconds = data.get('expires_in')
             self.session['expiresAt'] = (now() + timedelta(seconds=seconds)).isoformat() if type(seconds) in [int, float] and 0 < seconds < 31536000 else ''
+        elif self.adapter in ['OpenOx', 'Yomi API'] or self.adapter == 'New API' and data.get('access_token'):
+            token = data.get('token') if self.adapter == 'OpenOx' else data.get('access_token')
+            if not isinstance(token, str) or not token: raise HTTPException(409, '登录未获得访问令牌，可能需要额外验证')
+            self.session['accessToken'] = token
+            if self.adapter in ['Yomi API', 'New API']:
+                sid = (data.get('session') or {}).get('sid')
+                if not isinstance(sid, str) or not sid: raise HTTPException(409, '登录未获得有效会话标识')
+                self.session['sessionId'] = sid
         elif not self.session.get('cookies'):
             raise HTTPException(409, '登录未获得会话 Cookie，可能需要验证码或二次验证')
+        if self.adapter == 'New API':
+            # Token rotation may omit the unchanged user object. Password login
+            # clears the session first, so it still requires a fresh identity.
+            identity = data.get('id') or (data.get('user') or {}).get('id') or self.session.get('userId')
+            if type(identity) != int or identity <= 0: raise HTTPException(409, '登录未获得有效用户标识')
+            self.session['userId'] = identity
+        if self.adapter == 'AuraLink':
+            if not isinstance(data.get('csrf'), str) or not data['csrf']: raise HTTPException(409, '登录未获得有效 CSRF 会话')
+            self.session['csrf'] = data['csrf']
 
     def login(self):
         if self.login_error: raise self.login_error
-        if self.auth.get('blocked'): raise HTTPException(409, '采集账号需要处理，请核对登录凭证或完成额外验证后重新保存密码')
+        if self.auth.get('sessionOnly'):
+            raise HTTPException(409, '浏览器授权已失效且无法续期，请重新授权；不会尝试其他账号的密码')
+        if self.auth.get('blocked'): raise HTTPException(409, self.blocked_reason or '采集账号需要处理，请核对登录凭证或完成额外验证后重新保存密码')
         self.session.clear()
-        path = '/api/v1/auth/login' if self.adapter == 'Sub2API' else '/api/auth/login'
+        path = LOGIN_PATHS[self.adapter]
         try:
-            data = self.unpack(self.request_raw('POST', path, {'email': self.auth['account'], 'password': self.auth['password']}, False))
+            field = 'username' if self.adapter in ['New API', 'Yomi API', 'AuraLink'] else 'email'
+            body = {field: self.auth['account'], 'password': self.auth['password']}
+            if self.adapter == 'Yomi API':
+                from .station_source_password import yomi_password
+                body = {'username': self.auth['account'], **yomi_password(self)}
+            data = self.unpack(self.request_raw('POST', path, body, False))
             self.accept_session(data)
             self.session['lastLoginAt'] = now().isoformat()
             self.remember()
@@ -193,12 +238,14 @@ class ConsoleSession:
             self.login_error = exc
             if isinstance(exc, HTTPException) and exc.status_code in [400, 401, 403, 409]:
                 self.auth['blocked'] = True
+                self.blocked_reason = exc.detail
                 self.remember('需要处理', exc.detail)
             raise
 
     def renew(self):
+        if self.adapter in ['OpenOx', 'AuraLink'] or self.adapter == 'New API' and not self.session.get('sessionId'): return False
         if self.adapter == 'Sub2API' and not self.session.get('refreshToken'): return False
-        path = '/api/v1/auth/refresh' if self.adapter == 'Sub2API' else '/api/auth/refresh'
+        path = {'Sub2API': '/api/v1/auth/refresh', 'Foxcode': '/api/auth/refresh', 'Yomi API': '/api/user/auth/refresh', 'New API': '/api/user/auth/refresh'}[self.adapter]
         body = {'refresh_token': self.session['refreshToken']} if self.adapter == 'Sub2API' else None
         try:
             data = self.unpack(self.request_raw('POST', path, body, False))
@@ -210,26 +257,29 @@ class ConsoleSession:
             if exc.status_code not in [400, 401]: raise
             return False
 
-    def get(self, path):
-        if self.auth.get('blocked'): raise HTTPException(409, '采集账号需要处理，请核对凭证或完成额外验证后重新保存密码')
+    def get(self, path, *, envelope=False):
+        if self.auth.get('blocked'): raise HTTPException(409, self.blocked_reason or '采集账号需要处理，请核对凭证或完成额外验证后重新保存密码')
         exists = bool(self.session.get('accessToken') or self.session.get('cookies'))
         if not exists: self.login()
         try:
-            data = self.unpack(self.request_raw('GET', path))
+            raw = self.request_raw('GET', path)
+            data = self.unpack(raw)
         except HTTPException as exc:
             if exc.status_code != 401: raise
             # Exactly one refresh/re-login and one retry. A 403 never triggers login.
             if self.recovery_attempted: raise HTTPException(409, '会话续期后仍被拒绝，请核对账号权限或额外验证')
             self.recovery_attempted = True
             if not self.renew(): self.login()
-            try: data = self.unpack(self.request_raw('GET', path))
+            try:
+                raw = self.request_raw('GET', path)
+                data = self.unpack(raw)
             except HTTPException as retry:
                 if retry.status_code == 401:
                     self.auth['blocked'] = True
                     self.remember('需要处理', '重新授权后仍被拒绝，请核对账号权限或额外验证')
                 raise
         self.remember()
-        return data
+        return raw if envelope else data
 
 
 def account_client(account_id):

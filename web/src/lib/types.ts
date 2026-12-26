@@ -1,3 +1,4 @@
+import type { StationTestSummary } from "./station-test-types";
 export interface Entity {
   id: string;
   name: string;
@@ -7,7 +8,42 @@ export interface Entity {
   [key: string]: unknown;
 }
 
+export interface PricingData {
+  selectedModel?: string;
+  scoped?: boolean;
+  items: Entity[];
+  source: Entity[];
+  modelCatalog?: { modelId: string; name: string; vendor: string; stationCount?: number; verifiedCount?: number }[];
+  modelAliases?: {
+    stationId: string;
+    sourceModelId: string;
+    modelId: string;
+    evidenceUrl: string;
+  }[];
+}
+
+export interface StationRankingSummary {
+  composite: number | null;
+  testScore: number | null;
+  availability: number | null;
+  latencyMs: number | null;
+  scoreCount: number;
+  latencyCount: number;
+  requestCount: number;
+  reportCount: number;
+  updatedAt: string | null;
+}
 export interface Station extends Entity {
+  catalogModelIds?: string[];
+  ranking?: StationRankingSummary & {
+    windowDays: number;
+    byModel: Record<string, StationRankingSummary>;
+    byFamily: Record<string, StationRankingSummary>;
+  };
+  modelCount?: number | null;
+  modelCatalogUpdatedAt?: string;
+  modelCatalogSource?: string;
+  modelTests?: StationTestSummary[];
   slug: string;
   domain: string;
   registerUrl?: string;
@@ -53,6 +89,24 @@ export interface SessionData {
   csrf: string | null;
 }
 export interface Catalog {
+  testContent?: {
+    candy: {
+      total: number;
+      categories: string[];
+      categoryOrder: number[];
+      countChoices: number[];
+      version: string;
+    };
+  };
+  rewards?: Entity[];
+  pointRules?: {
+    id: string;
+    name: string;
+    description: string;
+    points: number;
+    group: string;
+    href: string | null;
+  }[];
   categories: Entity[];
   models: Entity[];
   modelSuggestions?: { modelId: string; sort: number }[];
@@ -80,6 +134,7 @@ export interface Content {
   article: Entity | null;
 }
 export interface Field {
+  inherit?: boolean;
   key: string;
   label: string;
   type?: string;
@@ -90,6 +145,10 @@ export interface Field {
   suffix?: string;
 }
 export interface Module {
+  filterCategory?: boolean;
+  navHidden?: boolean;
+  navParent?: string;
+  legacy?: boolean;
   key: string;
   title: string;
   group: string;
@@ -119,6 +178,7 @@ export interface AdminContext {
   }[];
 }
 export interface Analytics {
+  acquisition?: {source:string;medium:string;campaign:string;pageviews:number;visitors:number;sessions:number;testStarts:number;testCompletes:number;outbound:number;completionRate:number|null}[];
   online?: number;
   onlineWindow?: number;
   geoConfigured?: boolean;

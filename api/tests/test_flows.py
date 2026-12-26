@@ -116,6 +116,7 @@ def test_publisher_ownership_orders_and_campaign_statistics(client):
     assert client.get(API + '/admin/records/campaigns/').status_code == 403
     login(client)
     assert client.post(f'{API}/admin/records/adreview/{campaign["id"]}/actions/approve/', json={}).status_code == 200
+    assert client.patch(API + '/admin/records/placements/ad-placement-list_top/', json={'values': {'price': 1280}}).status_code == 200
     login(client, 'local-publisher@kugni.com')
     order = client.post(f'{API}/publisher/campaigns/{campaign["id"]}/order/').json()
     assert order['status'] == '待付款'
@@ -123,13 +124,19 @@ def test_publisher_ownership_orders_and_campaign_statistics(client):
     login(client)
     assert client.post(f'{API}/admin/orders/{order["id"]}/confirm-payment/', json={'reference': 'PAY-TEST-001'}).status_code == 200
     assert client.post(f'{API}/admin/orders/{order["id"]}/confirm-payment/', json={'reference': 'PAY-TEST-001'}).status_code == 409
-    assert client.get(API + '/public/ads/?placement=首页横幅').json()['items'][0]['id'] == campaign['id']
+    assert client.get(API + '/public/advertising/').json()['listTop'] == []
+    endpoint = f'{API}/admin/advertising/orders/{order["id"]}/action/'
+    preview = client.post(endpoint, json={'action': 'preview'})
+    assert preview.status_code == 200, preview.text
+    assert client.post(endpoint, json={'action': 'apply', 'token': preview.json()['token']}).status_code == 200
+    assert client.get(API + '/public/advertising/').json()['listTop'][0]['id'] == campaign['id']
     with TestClient(app) as outsider:
         register(outsider, email='outsider@example.com')
         assert outsider.get(f'{API}/admin/records/p-campaigns/{campaign["id"]}/').status_code == 403
     login(client, 'local-publisher@kugni.com')
     event = dict(id='event-impression-00001', visitor='visitor-anonymous-001', kind='impression', path='/', campaignId=campaign['id'])
-    for _ in range(2): assert client.post(API + '/track/events/', json=event, headers={'User-Agent': 'Mozilla/5.0'}).status_code == 200
+    ad_event = dict(visitor=event['visitor'], kind='impression', path='/', campaignId=campaign['id'], position='list_top', visit='advertising-visit-00001')
+    for _ in range(2): assert client.post(API + '/public/advertising/events/', json=ad_event, headers={'User-Agent': 'Mozilla/5.0'}).status_code == 200
     event.update(id='event-pageview-0000001', kind='pageview', campaignId=None)
     assert client.post(API + '/track/events/', json=event, headers={'User-Agent': 'Mozilla/5.0'}).status_code == 200
     stats = client.get(API + '/admin/analytics/p-overview/').json()
@@ -154,7 +161,12 @@ def test_private_reports_share_review_and_delete(client):
         row = Report(execution_id=job.id, owner_id=user['id'], model='test-model', test_type='基础可用性', score=None, evidence={'success': True, 'samples': []}); db.add(row); db.commit(); rid = row.id
     assert client.get(f'{API}/tests/reports/{rid}/').status_code == 200
     assert client.get(f'{API}/public/reports/{rid}/').status_code == 404
-    assert client.post(f'{API}/tests/reports/{rid}/share/').status_code == 409
+    share = client.post(f'{API}/tests/reports/{rid}/share/')
+    assert share.status_code == 200
+    token = share.json()['url'].split('token=')[1]
+    assert client.get(f'{API}/public/reports/{rid}/?token={token}').status_code == 200
+    assert client.get(f'{API}/public/reports/{rid}/?token=wrong-token').status_code == 404
+    assert client.get(f'{API}/public/reports/{rid}/').status_code == 404  # Sharing does not publish to the public directory.
     login(client)
     assert client.post(f'{API}/admin/records/reports/{rid}/actions/approve/', json={}).status_code == 200
     login(client, 'member@example.com')

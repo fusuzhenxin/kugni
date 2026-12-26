@@ -21,7 +21,7 @@ from .testing import next_run
 ORIGIN = 'https://www.hvoyai.com'
 SOURCE = 'hvoy'
 logger = logging.getLogger(__name__)
-DATASETS = ['模型大全', '模型套餐']
+DATASETS = ['模型大全', '模型套餐', '免费羊毛']
 
 
 class PayloadParser(HTMLParser):
@@ -133,7 +133,7 @@ def fetch_packages(client, heartbeat=lambda: None):
 
 def validate_task(data):
     if not isinstance(data.get('datasets'), list) or not data['datasets'] or any(x not in DATASETS for x in data['datasets']):
-        raise HTTPException(422, '请选择模型大全或模型套餐')
+        raise HTTPException(422, '请选择模型大全、模型套餐或免费羊毛')
     schedule = data.get('schedule', '仅手动')
     if schedule not in ['仅手动', '间隔执行', '每日定时', 'Cron 表达式']:
         raise HTTPException(422, '更新周期无效')
@@ -177,11 +177,14 @@ def upsert_catalog(db, module, identity, name, values, preserve):
     else: created = False
     manual = row.data.get('_manualFields', []) if preserve else []
     overrides = {k: row.data[k] for k in manual if k in row.data}
+    # These are platform display decisions, not fields owned by the source feed.
+    if module == 'model-directory':
+        overrides.update({k: row.data[k] for k in ['lifecycle', 'comparisonVisibility'] if k in row.data})
     row.name = overrides.get('name', name)
     row.status = overrides.get('status', '已发布')
     row.data = {**values, 'name': row.name, 'status': row.status, **overrides, '_manualFields': manual}
     row.version = (row.version or 0) + 1
-    if module in ['model-directory', 'model-packages']:
+    if module in ['model-directory', 'model-packages', 'free-resources']:
         db.flush()
         sync_record(db, row)
     return created
@@ -200,17 +203,27 @@ def process_collection(run_id, client=None):
             run = db.get(Record, run_id)
             if not run or run.status != '采集中': return
             datasets, preserve = run.data['datasets'], run.data.get('syncMode') != '跟随来源更新'
-        models, packages, updated = [], [], ''
+        models, packages, free_offers, updated = [], [], [], ''
         if '模型大全' in datasets:
             heartbeat('读取模型及全部分页')
             models, updated = fetch_models(client, heartbeat)
         if '模型套餐' in datasets:
             heartbeat('读取套餐列表及每组产品详情')
             packages = fetch_packages(client, heartbeat)
+        if '免费羊毛' in datasets:
+            from .free_resources import fetch_offers
+            heartbeat('读取公开免费资源与领取条件')
+            free_offers = fetch_offers()
+            from .free_resource_images import image_summary
+            heartbeat('免费资源与本地图片已读取，准备入库')
         created = changed = 0
         # Publish only once every selected dataset has passed completeness checks.
         with SessionLocal() as db:
             stamp = now().isoformat()
+            if free_offers:
+                from .free_resources import publish_offers
+                added, modified = publish_offers(db, free_offers, preserve)
+                created += added; changed += modified
             seen = {'model-directory': set(), 'model-packages': set()}
             for model in models:
                 identity = slug(model['slug'])
@@ -233,9 +246,11 @@ def process_collection(run_id, client=None):
                         row.status = '来源已移除'
             run = db.get(Record, run_id)
             run.status = '已完成'
-            run.data = {**run.data, 'modelCount': len(models), 'productCount': len(packages), 'tierCount': sum(len(p['plans']) for p in packages), 'createdCount': created, 'updatedCount': changed, 'finishedAt': stamp, 'progress': '采集完成，已刷新公开页面'}
+            run.data = {**run.data, 'modelCount': len(models), 'productCount': len(packages), 'resourceCount': len(free_offers), 'tierCount': sum(len(p['plans']) for p in packages), 'createdCount': created, 'updatedCount': changed, 'finishedAt': stamp, 'progress': '采集完成，已刷新公开页面'}
+            if free_offers:
+                run.data = {**run.data, 'resourceImages': image_summary(free_offers)}
             task = db.get(Record, run.data['taskId'])
-            if task: task.data = {**task.data, 'lastRun': stamp, 'lastResult': run.status, 'lastCounts': f'{len(models)} 个模型 / {len(packages)} 组套餐'}
+            if task: task.data = {**task.data, 'lastRun': stamp, 'lastResult': run.status, 'lastCounts': f'{len(models)} 个模型 / {len(packages)} 组套餐 / {len(free_offers)} 条免费资源'}
             enqueue_invalidation(db, 'model-directory')
             db.commit()
     except Exception as exc:

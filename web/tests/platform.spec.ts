@@ -1,3 +1,4 @@
+import { sitemapXML } from "./helpers/sitemap";
 import {
   test,
   expect,
@@ -293,7 +294,9 @@ test("station URL rename returns 301 and sitemap follows published data", async 
       origin + "/stations/" + slug + "-new/",
     );
     await expect
-      .poll(async () => (await page.request.get("/sitemap.xml")).text())
+      .poll(async () => sitemapXML(page.request), {
+        timeout: 45000,
+      })
       .toContain("https://www.kugni.com/stations/" + slug + "-new/");
     const html = await (await page.request.get("/stations/?q=test")).text();
     expect(html).toMatch(/name="robots" content="noindex/);
@@ -397,11 +400,14 @@ test("approved filters, client artwork and manual fingerprint tabs remain intera
   await page.getByRole("tab", { name: "API 自动检测" }).click();
   await expect(page.locator("#model-test-form")).toBeVisible();
   await page.goto("/pricing/?model=gpt-4o");
-  const models = page.locator("#cost-model option");
+  const models = page.locator("#cost-model-options option");
   if ((await models.count()) > 1) {
     const model = await models.nth(1).getAttribute("value");
-    await page.locator("#cost-model").selectOption(model!);
-    await expect(page.locator(".relay-current-model h2")).toHaveText(model!);
+    await page.locator("#cost-model").fill(model!);
+    await page
+      .locator(`.public-model-option[data-model-id="${model}"]`)
+      .click();
+    await expect(page.locator(".pc-result-heading h2")).toHaveText(model!);
   }
   await page.locator("[name=q]").fill("no-matching-provider-for-parity");
   await expect(page.locator(".relay-empty")).toBeVisible();

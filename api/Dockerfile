@@ -7,7 +7,7 @@ COPY api/app ./app
 COPY api/migrations ./migrations
 COPY api/alembic.ini .
 COPY shared /srv/shared
-RUN useradd --create-home kugni && mkdir -p /srv/storage/uploads && chown -R kugni:kugni /srv
+RUN useradd --uid 10001 --create-home kugni && mkdir -p /srv/storage/uploads && chown -R kugni:kugni /srv
 USER kugni
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]

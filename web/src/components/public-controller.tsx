@@ -1,15 +1,49 @@
 "use client";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
+import { createPortal } from "react-dom";
 import { createPresentation } from "@/presentation/render.mjs";
+import { homeSearchTerm } from "@/presentation/templates/home-workbench.mjs";
 import { api, send } from "@/lib/client-api";
+import { copyText } from "@/lib/clipboard.mjs";
 import { useAuth } from "./providers";
 import { reportView, basicReport } from "@/presentation/report.mjs";
-import createShare from "@/presentation/templates/report-share.mjs";
 import { enhanceModelPickers } from "./public-model-picker";
-import { AuthPage } from "./auth-page";
-import { EmailVerification } from "./email-verification";
-import type { Catalog, Content, Entity, Station } from "@/lib/types";
+import { useStationComparison } from "./use-station-comparison";
+import { SiteAnnouncement } from "./site-announcement";
+import type {
+  Catalog,
+  Content,
+  Entity,
+  Station,
+  PricingData,
+} from "@/lib/types";
 import { localePath } from "@/presentation/localization.mjs";
+import type { StationTestKind } from "@/lib/station-test-types";
+import { PublicAdvertising, useAdvertising } from "./public-advertising";
+import { showsListTopAds } from "@/lib/advertising";
+import { ClaudeEnvironment } from "./claude-environment";
+import { LotteryPage, type LotteryData } from "./lottery-page";
+import { trackTest } from './track';
+
+const StationTestDialog = dynamic(() =>
+  import("./station-test-dialog").then((m) => m.StationTestDialog),
+);
+const PelicanReport = dynamic(() =>
+  import("./pelican-report").then((m) => m.PelicanReport),
+);
+
+const AuthPage = dynamic(() => import("./auth-page").then((m) => m.AuthPage));
+const EmailVerification = dynamic(() =>
+  import("./email-verification").then((m) => m.EmailVerification),
+);
+const ProbeExecution = dynamic(() =>
+  import("./probe-execution").then((m) => m.ProbeExecution),
+);
+const StationModelPanel = dynamic(() =>
+  import("./station-model-panel").then((m) => m.StationModelPanel),
+);
 
 export interface PublicPayload {
   locale?: string;
@@ -19,21 +53,43 @@ export interface PublicPayload {
   query: string;
   catalog: Catalog;
   stations: Station[];
-  pricing: { items: Entity[]; source: Entity[] };
+  pricing: PricingData;
   reports: Entity[];
   plans: Entity[];
   importedModels?: { items: Entity[]; total: number; updatedAt: string };
   importedPackages?: { items: Entity[]; total: number; updatedAt: string };
+  freeResources?: {
+    kind: string;
+    items: Entity[];
+    total: number;
+    updatedAt: string | null;
+  };
+  lottery?: LotteryData;
   content: Content;
+  articles?: {items:Entity[];total:number;page:number;pageSize:number};
 }
 type View = Record<string, any>;
-const protocolNames: Record<string, string> = {
-  chat: "OpenAI Chat Completions",
-  responses: "OpenAI Responses",
-  messages: "Anthropic Messages",
-  gemini: "Google Gemini",
-};
+
+function showHomeModelSelection(form: HTMLFormElement, model: string) {
+  const choices = form.querySelectorAll<HTMLElement>(".home-test-choice");
+  let preset = false;
+  for (const choice of choices) {
+    const selected = choice.dataset.value === model;
+    preset ||= selected;
+    choice.setAttribute("aria-pressed", String(selected));
+  }
+  const label = form.querySelector<HTMLElement>("[data-home-more-label]");
+  if (label) {
+    const custom = preset ? "" : model;
+    label.textContent = custom || label.dataset.defaultLabel || "";
+    label.title = custom;
+    label.closest("button")?.toggleAttribute("data-model-selected", !!custom);
+  }
+}
+
 export function PublicSite({ payload }: { payload: PublicPayload }) {
+  const router = useRouter();
+  const advertisements = useAdvertising(payload.path);
   const locale = payload.locale || "zh-CN";
   const navigate = (url: string) => location.assign(localePath(url, locale));
   const { user, loading, refresh, logout } = useAuth();
@@ -44,13 +100,31 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
     [message, setMessage] = useState(""),
     [search, setSearch] = useState(""),
     [searchIndex, setSearchIndex] = useState(0),
-    [busy, setBusy] = useState(false),
-    [job, setJob] = useState<View | null>(null);
+    [busy, setBusy] = useState(false);
+  const [quoteData, setQuoteData] = useState(payload.pricing);
+  const quoteRequest = useRef<AbortController | null>(null);
+  const quoteModels = useRef(new Map<string, PricingData>());
+  useEffect(() => {
+    quoteRequest.current?.abort();
+    setQuoteData(payload.pricing);
+    quoteModels.current.clear();
+    if (payload.pricing.selectedModel) quoteModels.current.set(payload.pricing.selectedModel, payload.pricing);
+    return () => quoteRequest.current?.abort();
+  }, [payload.pricing]);
   const host = useRef<HTMLDivElement>(null),
     searchDialog = useRef<HTMLDialogElement>(null),
     modal = useRef<HTMLDialogElement>(null),
     previousFocus = useRef<HTMLElement | null>(null);
   const [modalBody, setModalBody] = useState("");
+  const [stationTest, setStationTest] = useState<{
+    slug: string;
+    family: string;
+    kind: StationTestKind;
+  } | null>(null);
+  const redeemPending = useRef(false);
+  const [verificationHost, setVerificationHost] = useState<HTMLElement | null>(
+    null,
+  );
   const inputFocus = useRef<{
     selector: string;
     position: number | null;
@@ -58,27 +132,103 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
   const navTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const fieldChange = useRef<(event: Event) => Promise<void>>(undefined);
   useEffect(() => {
+    if (payload.path.startsWith("/free-resources"))
+      setView((previous) => ({ ...previous, freeResourceFilters: undefined }));
+  }, [payload.path]);
+  const detailUi = useRef({
+    path: payload.path,
+    open: {} as Record<string, boolean>,
+    focus: false,
+    tab: "all",
+  });
+  const testFields = useRef<
+    Record<string, Record<string, { value: string; checked: boolean }>>
+  >({});
+  useEffect(() => {
     // Presentation HTML is server-rendered. Use native delegation for its fields:
     // React's change plugin tracks only inputs owned by a React component.
     const node = host.current!;
+    const rememberTestFields = (event: Event) => {
+      const form = (event.target as HTMLElement).closest<HTMLFormElement>(
+        "#home-check-form,#check-form,#model-test-form,#model-test-manual-form,#review-form",
+      );
+      if (!form) return;
+      testFields.current[form.id] = Object.fromEntries(
+        Array.from(
+          form.querySelectorAll<
+            HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+          >("input,select,textarea"),
+        )
+          .filter((field) => field.name || field.id)
+          .map((field) => [
+            (field.name || field.id) +
+              (field instanceof HTMLInputElement &&
+              ["radio", "checkbox"].includes(field.type)
+                ? ":" + field.value
+                : ""),
+            {
+              value: field.value,
+              checked: field instanceof HTMLInputElement && field.checked,
+            },
+          ]),
+      );
+    };
     const changed = (event: Event) => {
+      rememberTestFields(event);
       void fieldChange
         .current?.(event)
         .catch((error) => setMessage(error.message));
     };
     const typed = (event: Event) => {
+      rememberTestFields(event);
+      const review = (event.target as HTMLElement).closest("#review-form");
+      if (review) {
+        const value =
+          review.querySelector<HTMLTextAreaElement>("textarea")?.value || "";
+        const counter = review.querySelector("[data-review-counter]");
+        if (counter) counter.textContent = `${value.length} / 1500`;
+      }
       if (
         (event.target as HTMLElement).matches(
-          "#price-form input,#wk-history-search,#wk-saved-search,#wk-picker-search,#perk-search",
+          "#price-form input,#wk-history-search,#wk-saved-search,#wk-picker-search,#free-resource-search",
         )
       )
         changed(event);
     };
     node.addEventListener("change", changed);
     node.addEventListener("input", typed);
+    const resetReview = (event: Event) => {
+      if ((event.target as HTMLElement).id !== "review-form") return;
+      delete testFields.current["review-form"];
+      const counter = (event.target as HTMLElement).querySelector(
+        "[data-review-counter]",
+      );
+      if (counter) counter.textContent = "0 / 1500";
+    };
+    const rememberFold = (event: Event) => {
+      const fold = event.target as HTMLDetailsElement;
+      if (!fold.matches(".sd-fold[data-detail-section]")) return;
+      detailUi.current.open[fold.dataset.detailSection!] = fold.open;
+    };
+    node.addEventListener("reset", resetReview);
+    node.addEventListener("toggle", rememberFold, true);
+    const openDetailReport = (event: KeyboardEvent) => {
+      const row = event.target as HTMLElement;
+      if (
+        (event.key === "Enter" || event.key === " ") &&
+        row.matches("[data-detail-report]")
+      ) {
+        event.preventDefault();
+        row.querySelector<HTMLAnchorElement>("a")?.click();
+      }
+    };
+    node.addEventListener("keydown", openDetailReport);
     return () => {
       node.removeEventListener("change", changed);
       node.removeEventListener("input", typed);
+      node.removeEventListener("reset", resetReview);
+      node.removeEventListener("toggle", rememberFold, true);
+      node.removeEventListener("keydown", openDetailReport);
     };
   }, []);
   const closeNavigation = () => {
@@ -93,6 +243,9 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
   const [reportRecord, setReportRecord] = useState<View | null>(null);
   const reportId = payload.path.match(
     /^\/tools\/api-check\/reports\/([^/]+)$/,
+  )?.[1];
+  const executionId = payload.path.match(
+    /^\/tools\/api-check\/executions\/([^/]+)$/,
   )?.[1];
   useEffect(() => {
     if (!reportId) return;
@@ -118,12 +271,13 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
     };
   }, [reportId, payload.query, user?.id]);
   const loadMember = async () => {
-    const [f, p, s, h, i] = await Promise.all([
+    const [f, p, s, h, i, n] = await Promise.all([
       api<{ items: Station[] }>("/member/favorites/"),
       api<View>("/member/points/"),
       api<{ items: Entity[] }>("/member/submissions/"),
       api<{ items: View[] }>("/tests/executions/"),
       api<View>("/member/invitations/"),
+      api<View>("/member/notifications/"),
     ]);
     setMember({
       saved: f.items.map((x) => x.id),
@@ -146,6 +300,8 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
         date: a.created,
       })),
       invitations: i.items,
+      invitationInfo: i,
+      messages: n,
       history: h.items.map((job) => ({
         ...job,
         model: job.reports?.[0]?.model || job.name,
@@ -155,6 +311,28 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
         }),
         failed: job.status === "failed",
         score: job.reports?.[0]?.score,
+        active: ["queued", "running"].includes(job.status),
+        statusText:
+          (
+            {
+              queued: "等待执行",
+              running: "进行中",
+              completed: "已完成",
+              failed: "未完成",
+              cancelled: "已停止",
+            } as Record<string, string>
+          )[job.status] || job.status,
+        resultHref:
+          !["queued", "running"].includes(job.status) && job.reports?.length
+            ? "/tools/api-check/reports/" +
+              encodeURIComponent(job.reports[0].id) +
+              "/"
+            : "/tools/api-check/executions/" + encodeURIComponent(job.id) + "/",
+        retryHref: job.name.includes("糖果")
+          ? "/tools/candy-test/"
+          : job.name.includes("指纹") || job.name.includes("数字统计")
+            ? "/tools/model-fingerprint/"
+            : "/tools/api-check/",
         first: "—",
       })),
     });
@@ -170,7 +348,10 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
       setView((v) => ({
         ...v,
         compare: JSON.parse(localStorage.getItem("kugni.compare") || "[]"),
-        view: localStorage.getItem("kugni.view") || "list",
+        view:
+          new URLSearchParams(payload.query).get("view") ||
+          localStorage.getItem("kugni.view") ||
+          "list",
       }));
     } catch {}
     return () => removeEventListener("resize", resize);
@@ -188,58 +369,214 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
     if (modalBody) modal.current?.showModal();
   }, [modalBody]);
   useEffect(() => {
-    if (payload.path === "/benefits" && user)
+    if (
+      (payload.path === "/benefits" || payload.path === "/free-resources") &&
+      user
+    )
       send("/member/evidence/benefits/").catch(() => {});
   }, [payload.path, user?.id]);
-  useEffect(() => {
-    if (!job || !["queued", "running"].includes(job.status)) return;
-    let alive = true;
-    const timer = setInterval(
-      () =>
-        api<View>("/tests/executions/" + job.id + "/")
-          .then((j) => {
-            if (!alive) return;
-            setJob(j);
-            if (!["queued", "running"].includes(j.status) && j.reports?.length)
-              navigate("/tools/api-check/reports/" + j.reports[0].id + "/");
-          })
-          .catch((e) => setMessage(e.message)),
-      1800,
-    );
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [job?.id, job?.status]);
+  const comparison = useStationComparison(
+    payload.path === "/compare/stations",
+    view.compare || [],
+    view.workspace?.compareModel || "",
+    view.comparisonRevision || 0,
+  );
   const presentation = useMemo(
     () =>
-      createPresentation(payload, {
+      createPresentation({ ...payload, pricing: quoteData }, {
         ...view,
+        rankAd: advertisements.rankTop[0],
+        comparison,
         width,
         theme,
         member: { ...member, user, compare: view.compare || [] },
       }),
-    [payload, view, member, user, width, theme],
+    [
+      payload,
+      quoteData,
+      view,
+      member,
+      user,
+      width,
+      theme,
+      comparison,
+      advertisements.rankTop,
+    ],
   );
   const t = presentation.translate as (value: string) => string;
+  useEffect(() => {
+    const page = host.current?.querySelector<HTMLElement>(".sd-page");
+    if (!page) return;
+    let frame = 0;
+    const trackSection = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const nav = page.querySelector<HTMLElement>(".detail-tabs");
+        if (!nav) return;
+        const cutoff = nav.getBoundingClientRect().bottom + 35;
+        const buttons = Array.from(
+          nav.querySelectorAll<HTMLElement>("[data-value]"),
+        );
+        const current =
+          buttons
+            .filter((button) => {
+              const heading = document.getElementById(button.dataset.value!);
+              return heading && heading.getBoundingClientRect().top <= cutoff;
+            })
+            .sort(
+              (a, b) =>
+                document
+                  .getElementById(b.dataset.value!)!
+                  .getBoundingClientRect().top -
+                document
+                  .getElementById(a.dataset.value!)!
+                  .getBoundingClientRect().top,
+            )[0] || buttons[0];
+        buttons.forEach((button) => {
+          button.classList.toggle("active", button === current);
+          if (button === current)
+            button.setAttribute("aria-current", "location");
+          else button.removeAttribute("aria-current");
+        });
+      });
+    };
+    addEventListener("scroll", trackSection, { passive: true });
+    trackSection();
+    return () => {
+      removeEventListener("scroll", trackSection);
+      cancelAnimationFrame(frame);
+    };
+  }, [presentation.main]);
+  useLayoutEffect(() => {
+    if (detailUi.current.path !== payload.path)
+      detailUi.current = {
+        path: payload.path,
+        open: {},
+        focus: false,
+        tab: "all",
+      };
+    const page = host.current?.querySelector<HTMLElement>(".sd-page");
+    if (!page) return;
+    page.classList.toggle("sd-focus", detailUi.current.focus);
+    page
+      .querySelectorAll<HTMLDetailsElement>(".sd-fold[data-detail-section]")
+      .forEach((fold) => {
+        const saved = detailUi.current.open[fold.dataset.detailSection!];
+        if (saved !== undefined) fold.open = saved;
+      });
+    page
+      .querySelectorAll<HTMLElement>("[data-detail-test-panel]")
+      .forEach((panel) => {
+        panel.hidden =
+          detailUi.current.tab !== "all" &&
+          panel.dataset.detailTestPanel !== detailUi.current.tab;
+      });
+    page
+      .querySelectorAll<HTMLElement>('[data-action="detail-test-tab"]')
+      .forEach((button) => {
+        const active = button.dataset.value === detailUi.current.tab;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+    const toggle = page.querySelector('[data-action="detail-layout"]');
+    toggle?.setAttribute("aria-pressed", String(detailUi.current.focus));
+    const label = toggle?.querySelector("span");
+    if (label)
+      label.textContent = t(
+        detailUi.current.focus ? "显示资料栏" : "收起资料栏",
+      );
+  }, [presentation.main, payload.path]);
+  useLayoutEffect(() => {
+    setVerificationHost(
+      host.current?.querySelector<HTMLElement>("#member-email-verification") ||
+        null,
+    );
+  }, [presentation.main]);
   useEffect(() => {
     if (host.current)
       return enhanceModelPickers(host.current, presentation.translate);
   }, [presentation.main]);
   useLayoutEffect(() => {
+    for (const [id, fields] of Object.entries(testFields.current)) {
+      const form = host.current?.querySelector<HTMLFormElement>("#" + id);
+      if (!form) continue;
+      for (const field of Array.from(
+        form.querySelectorAll<
+          HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+        >("input,select,textarea"),
+      )) {
+        const saved =
+          fields[
+            (field.name || field.id) +
+              (field instanceof HTMLInputElement &&
+              ["radio", "checkbox"].includes(field.type)
+                ? ":" + field.value
+                : "")
+          ];
+        if (!saved) continue;
+        if (
+          field instanceof HTMLInputElement &&
+          ["radio", "checkbox"].includes(field.type)
+        )
+          field.checked = saved.checked;
+        else field.value = saved.value;
+      }
+      if (id === "review-form") {
+        const counter = form.querySelector("[data-review-counter]");
+        if (counter)
+          counter.textContent = `${form.querySelector("textarea")?.value.length || 0} / 1500`;
+      }
+      if (id === "home-check-form") {
+        const model = form.querySelector<HTMLInputElement>("#home-model")!;
+        showHomeModelSelection(form, model.value);
+      }
+    }
     const f = inputFocus.current;
     if (!f) return;
     inputFocus.current = null;
-    const node = host.current?.querySelector<HTMLInputElement>(f.selector);
+    const node = host.current?.querySelector<HTMLElement>(f.selector);
     node?.focus({ preventScroll: true });
     if (
-      node &&
+      node instanceof HTMLInputElement &&
       f.position != null &&
       ["text", "search", "url"].includes(node.type)
     )
       node.setSelectionRange(f.position, f.position);
   }, [presentation.main]);
-  const update = (patch: View) => setView((v) => ({ ...v, ...patch }));
+  const update = (patch: View) =>
+    setView((v) => ({
+      ...v,
+      ...(["query", "kind", "payment", "model", "sort", "providerQuery"].some(
+        (key) => key in patch,
+      )
+        ? { stationPage: 1 }
+        : {}),
+      ...patch,
+    }));
+  async function loadQuote(model: string) {
+    quoteRequest.current?.abort();
+    const request = new AbortController();
+    quoteRequest.current = request;
+    setView((current) => ({ ...current, quote: { ...current.quote, model, loading: true, error: '', page: 1 } }));
+    try {
+      let data = quoteModels.current.get(model);
+      if (!data) {
+        const response = await fetch('/api/v1/public/pricing/?model=' + encodeURIComponent(model), { signal: request.signal });
+        if (!response.ok) throw new Error(t('报价加载失败，请重试'));
+        data = await response.json() as PricingData;
+        if (request.signal.aborted) return;
+        quoteModels.current.set(model, data);
+        if (quoteModels.current.size > 12) quoteModels.current.delete(quoteModels.current.keys().next().value!);
+      }
+      if (request.signal.aborted) return;
+      setQuoteData(data);
+      setView((current) => ({ ...current, quote: { ...current.quote, model: data!.selectedModel || model, loading: false, error: '' } }));
+    } catch (error) {
+      if (request.signal.aborted) return;
+      setView((current) => ({ ...current, quote: { ...current.quote, loading: false, error: (error as Error).message } }));
+    }
+  }
   const requireLogin = () => {
     if (user) return true;
     navigate(
@@ -263,6 +600,12 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
   };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (
+        host.current?.querySelector(
+          ".station-test-dialog[open],.station-art-preview[open]",
+        )
+      )
+        return;
       if (
         ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") ||
         (e.key === "/" &&
@@ -373,7 +716,8 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
       }
     const matchingModels = [...unique.values()]
       .sort(
-        (a, b) => b.sites.size - a.sites.size || a.name.localeCompare(b.name),
+        (a, b) =>
+          b.sites.size - a.sites.size || a.name.localeCompare(b.name, "en"),
       )
       .filter((m) => !q || (m.name + " " + m.brand).toLowerCase().includes(q));
     const matchingSites = sites.filter(
@@ -410,8 +754,14 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
   }, [search, presentation]);
   const results = searchResults.items;
   const copy = async (value: string) => {
-    await navigator.clipboard.writeText(value);
-    setMessage("已复制");
+    const result = await copyText(value, { locale });
+    setMessage(
+      result === "copied"
+        ? "已复制"
+        : locale === "en"
+          ? "Copy the selected text manually."
+          : "请手动复制",
+    );
   };
   const download = (value: unknown, name: string) => {
     const url = URL.createObjectURL(
@@ -452,6 +802,12 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
         action !== "report";
       host.current!.querySelector<HTMLElement>("#cr-raw-panel")!.hidden =
         action !== "raw";
+      const copyButton =
+        host.current!.querySelector<HTMLElement>("#cr-copy-raw");
+      const counted =
+        host.current!.querySelector<HTMLElement>("#cr-counted-note");
+      if (copyButton) copyButton.hidden = action !== "raw";
+      if (counted) counted.hidden = action === "raw";
       host
         .current!.querySelectorAll<HTMLElement>(
           "[data-report-action=raw],[data-report-action=report]",
@@ -481,6 +837,9 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
           };
           document.head.append(script);
         });
+      const { default: createShare } = await import(
+        "@/presentation/templates/report-share.mjs"
+      );
       const sharing = createShare({
         ...presentation.window,
         host: host.current,
@@ -497,8 +856,44 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
     }
   }
   async function change(event: Event) {
+    const model = event.target as HTMLInputElement;
+    if (model.id === "home-model") {
+      if (model.form) showHomeModelSelection(model.form, model.value);
+      return;
+    }
     const input = event.target as HTMLInputElement | HTMLSelectElement;
     const { id, value } = input;
+    if (id === "free-resource-search" || id === "free-resource-status") {
+      if (id === "free-resource-search")
+        inputFocus.current = {
+          selector: "#free-resource-search",
+          position:
+            input instanceof HTMLInputElement ? input.selectionStart : null,
+        };
+      update({
+        freeResourceFilters: {
+          ...(view.freeResourceFilters || {}),
+          [id === "free-resource-search" ? "query" : "status"]: value,
+          page: 1,
+        },
+      });
+      return;
+    }
+    if (input.hasAttribute("data-detail-channel")) {
+      const stationId = host.current?.querySelector<HTMLElement>(
+        "#source-model-browser",
+      )?.dataset.site;
+      if (stationId) {
+        const next = new Map(view.detailViews || []);
+        next.set(stationId, {
+          ...(next.get(stationId) || {}),
+          monitorChannel: value,
+          monitorExpanded: false,
+        });
+        update({ detailViews: [...next] });
+      }
+      return;
+    }
     const group = input.closest<HTMLElement>("[data-required-group]");
     if (group) {
       const any = !!group.querySelector("input:checked");
@@ -514,22 +909,39 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
       };
       const f = new FormData(input.closest("form")!);
       if (
-        view.priceMode === "snapshot" ||
-        (payload.query.includes("model=") && !view.priceMode)
+        input.id === "cost-model" &&
+        input.hasAttribute("data-model-picker") &&
+        event.type === "input"
       )
-        update({
-          quote: {
-            model: f.get("model"),
-            query: f.get("q"),
-            priced: f.has("priced"),
-            sort: f.get("order"),
-          },
-        });
-      else update({ pricing: { ...view.pricing, ...Object.fromEntries(f) } });
-      return;
-    }
-    if (id === "demo-baseline") {
-      update({ pricing: { ...view.pricing, base: value } });
+        return;
+      const fields = Object.fromEntries(
+        [
+          "inputTokens",
+          "outputTokens",
+          "cacheHit",
+          "contextTokens",
+          "calls",
+          "budget",
+          "budgetCurrency",
+        ]
+          .filter((key) => f.has(key))
+          .map((key) => [key, f.get(key)]),
+      );
+      const model = String(f.get('model') || '');
+      if (model && model !== (view.quote?.model || quoteData.selectedModel) && quoteData.scoped) {
+        await loadQuote(model);
+        return;
+      }
+      update({
+        quote: {
+          ...view.quote,
+          ...fields,
+          model: f.get("model"),
+          query: f.get("q") || "",
+          sort: f.get("order") || "total",
+          page: 1,
+        },
+      });
       return;
     }
     if (input.dataset.atlasFilter)
@@ -564,42 +976,35 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
         );
     }
     if (id === "wk-differences") {
-      host.current
-        ?.querySelectorAll<HTMLElement>("[data-equal]")
-        .forEach(
-          (n) =>
-            (n.hidden =
-              (input as HTMLInputElement).checked &&
-              n.dataset.equal === "true"),
-        );
+      workspaceUpdate({ differences: (input as HTMLInputElement).checked });
     }
-    if (["perk-search", "perk-brand", "perk-sort"].includes(id)) {
-      inputFocus.current = {
-        selector: "#" + id,
-        position:
-          input instanceof HTMLInputElement ? input.selectionStart : null,
-      };
-      update({
-        benefits: {
-          ...view.benefits,
-          [{
-            "perk-search": "query",
-            "perk-brand": "brand",
-            "perk-sort": "order",
-          }[id]!]: value,
+    if (id === "wk-compare-model")
+      workspaceUpdate({ compareModel: value, compareGroups: {} });
+    if (input.dataset.compareGroup)
+      workspaceUpdate({
+        compareGroups: {
+          ...view.workspace?.compareGroups,
+          [input.dataset.compareGroup]: value,
         },
       });
-    }
     if (input.name === "count") {
       const count = Number(value);
       host.current!.querySelector("#candy-distribution-count")!.textContent =
-        count + " / 20 " + t("题");
+        count +
+        " / " +
+        presentation.window.KUGNI_MODEL_TEST.questionTotal +
+        " " +
+        t("题");
       host
         .current!.querySelectorAll("[data-candy-category]")
         .forEach(
           (node, i) =>
             (node.querySelector("div span")!.textContent =
-              Math.floor(count / 4) + (i < count % 4 ? 1 : 0) + " " + t("题")),
+              presentation.window.KUGNI_MODEL_TEST.distributionCounts(count)[
+                i
+              ] +
+              " " +
+              t("题")),
         );
     }
     if (id === "developer-shell") {
@@ -652,8 +1057,7 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
     const data = await send<View>("/tests/discover/", {
       baseUrl: f.get("endpoint"),
       secret,
-      protocol:
-        protocolNames[String(f.get("protocol"))] || "OpenAI Chat Completions",
+      protocol: "auto",
       model: String(f.get("model") || "discovery"),
     });
     let list = form.querySelector<HTMLDataListElement>("datalist");
@@ -689,8 +1093,13 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
     }
     const input = form.querySelector<HTMLInputElement>("[name=model]");
     if (input) {
-      if (data.models[0]) input.value = data.models[0].id;
+      if (
+        data.models[0] &&
+        !data.models.some((row: View) => row.id === input.value)
+      )
+        input.value = data.models[0].id;
       input.dispatchEvent(new Event("kugni:models"));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
     }
     setMessage(
       data.models.length
@@ -701,6 +1110,59 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
   }
   async function click(event: React.MouseEvent<HTMLDivElement>) {
     const target = event.target as HTMLElement;
+    const reportRow = target.closest<HTMLElement>("[data-detail-report]");
+    if (
+      reportRow &&
+      !target.closest("a,button,input,select,textarea") &&
+      !window.getSelection()?.toString().trim()
+    ) {
+      const link = reportRow.querySelector<HTMLAnchorElement>("a");
+      if (link) {
+        if (event.ctrlKey || event.metaKey || event.shiftKey)
+          window.open(link.href, "_blank", "noopener,noreferrer");
+        else link.click();
+      }
+      return;
+    }
+    const modelToggle = target.closest<HTMLElement>("[data-station-models]");
+    if (modelToggle) {
+      event.preventDefault();
+      const slug = modelToggle.dataset.stationModels!;
+      inputFocus.current = {
+        selector: `[data-station-models="${CSS.escape(slug)}"]`,
+        position: null,
+      };
+      update({ stationModelSlug: view.stationModelSlug === slug ? "" : slug });
+      return;
+    }
+    const entry = target.closest<HTMLElement>("[data-directory-entry]");
+    if (
+      entry &&
+      !target.closest(
+        "a,button,input,select,textarea,summary,label,[role=button]",
+      ) &&
+      !window.getSelection()?.toString().trim()
+    ) {
+      const link = entry.querySelector<HTMLAnchorElement>(
+        "a[data-station-detail]",
+      );
+      if (link) {
+        if (event.ctrlKey || event.metaKey || event.shiftKey)
+          window.open(link.href, "_blank", "noopener,noreferrer");
+        else link.click();
+      }
+      return;
+    }
+    const testLink = target.closest<HTMLElement>("[data-station-tests]");
+    if (testLink) {
+      setStationTest({
+        slug: testLink.dataset.stationTests!,
+        family: testLink.dataset.testFamily || "GPT",
+        kind:
+          testLink.dataset.testKind === "pelican" ? "pelican" : "fingerprint",
+      });
+      return;
+    }
     if (!target.closest(".header-nav-group")) closeNavigation();
     if (!target.closest(".header .nav,[data-header-menu-toggle]")) {
       host.current?.querySelector("#header")?.removeAttribute("data-menu-open");
@@ -734,12 +1196,71 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
       return;
     }
     const node = (event.target as HTMLElement).closest<HTMLElement>(
-      "button,[data-action],[data-nav-toggle],[data-header-menu-toggle],[data-member-action],[data-developer-client],[data-developer-copy],[data-contact-copy],[data-points-tab],[data-points-claim],[data-points-task-filter],[data-submission-action],[data-tool-mode],[data-report-question-filter],[data-report-question-jump],[data-tool-copy],[data-history-filter],[data-work-action],[data-perk-category],[data-perk-detail],[data-perk-reset],[data-perk-browse]",
+      "button,[data-action],[data-nav-toggle],[data-header-menu-toggle],[data-member-action],[data-developer-client],[data-developer-copy],[data-contact-copy],[data-points-tab],[data-points-claim],[data-points-task-filter],[data-submission-action],[data-tool-mode],[data-report-question-filter],[data-report-question-jump],[data-tool-copy],[data-history-filter],[data-work-action]",
     );
     if (!node) return;
     try {
       const a = node.dataset.action,
         v = node.dataset.value || "";
+      if (payload.path === "/") {
+        if (a === "home-tab" || a === "home-clear") {
+          inputFocus.current = {
+            selector: a === "home-clear" ? "#home-search-query" :
+              `[data-action="${a}"][data-value="${CSS.escape(v)}"]`,
+            position: null,
+          };
+          if (a === "home-tab") update({ homeTab: v });
+          else update({ model: "全部", query: "", sort: "recommended" });
+          return;
+        }
+        if (a === "home-test-choice") {
+          const form = node.closest<HTMLFormElement>("#home-check-form")!;
+          const input = form.querySelector<HTMLInputElement>("#home-model")!;
+          input.value = v;
+          input.dispatchEvent(new Event("kugni:models"));
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+          return;
+        }
+      }
+      if (a === "home-category" && payload.path === "/") {
+        if (
+          v === "全部" ||
+          payload.catalog.categories.some((category) => category.name === v)
+        ) {
+          inputFocus.current = {
+            selector: `[data-action="home-category"][data-value="${CSS.escape(v)}"]`,
+            position: null,
+          };
+          update({ kind: v });
+        }
+        return;
+      }
+      if (node.hasAttribute("data-report-expand")) {
+        const fold = node.closest<HTMLElement>(".cr-response-fold")!;
+        const expanded = fold.classList.toggle("is-open");
+        node.setAttribute("aria-expanded", String(expanded));
+        node.textContent = t(expanded ? "收起" : "查看更多");
+        return;
+      }
+      if (node.dataset.reportCheck !== undefined) {
+        await reportAction("report");
+        const item = host.current!.querySelector<HTMLDetailsElement>(
+          "#cr-check-" + node.dataset.reportCheck,
+        );
+        if (item) {
+          item.open = true;
+          item.scrollIntoView({
+            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+              ? "instant"
+              : "smooth",
+            block: "center",
+          });
+          item
+            .querySelector<HTMLElement>("summary")
+            ?.focus({ preventScroll: true });
+        }
+        return;
+      }
       if (node.id === "global-search-trigger" || a === "home-search") {
         openSearch();
         return;
@@ -798,12 +1319,24 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
         localStorage.setItem("kugni.compare", "[]");
       }
       if (a === "model") update({ model: v });
-      if (a === "demo-mode") update({ priceMode: v });
-      if (a === "demo-method" || a === "demo-scenario")
+      if (a === "quote-page")
+        update({ quote: { ...view.quote, page: Number(v) } });
+      if (a === "quote-budget")
         update({
-          pricing: {
-            ...view.pricing,
-            [a === "demo-method" ? "method" : "scenario"]: v,
+          quote: { ...view.quote, budgetOpen: !view.quote?.budgetOpen },
+        });
+      if (a === "quote-scenario")
+        update({ quote: { ...view.quote, scenario: v, page: 1 } });
+      if (a === "quote-model")
+        await loadQuote(v || '');
+      if (a === "quote-group")
+        update({
+          quote: {
+            ...view.quote,
+            selectedGroups: {
+              ...view.quote?.selectedGroups,
+              [node.dataset.key!]: v,
+            },
           },
         });
       if (a === "atlas-sort")
@@ -909,26 +1442,6 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
         workspaceUpdate({ historyQuery: "", historyFilter: "all" });
       if (node.dataset.workAction === "saved-reset")
         workspaceUpdate({ savedQuery: "", savedBrand: "all" });
-      if (node.dataset.perkCategory)
-        update({
-          benefits: { ...view.benefits, category: node.dataset.perkCategory },
-        });
-      if (node.hasAttribute("data-perk-reset")) update({ benefits: {} });
-      if (node.hasAttribute("data-perk-browse")) {
-        event.preventDefault();
-        document
-          .getElementById("perk-directory-title")
-          ?.scrollIntoView({ behavior: "smooth" });
-      }
-      if (node.dataset.perkDetail)
-        presentation.window.KUGNI_BENEFITS.details(
-          {
-            ...presentation.templates.workspaceContext(),
-            modal: (_title: string, body: string) =>
-              showModal(presentation.finalize(body)),
-          },
-          node.dataset.perkDetail,
-        );
       if (node.dataset.toolReportAction || node.dataset.reportAction)
         await reportAction(
           node.dataset.toolReportAction || node.dataset.reportAction!,
@@ -958,11 +1471,25 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
             Number(node.dataset.toolCopy),
           ),
         );
-      if (node.dataset.toolAction === "questions")
-        setMessage(
-          "三道题固定采样，建议每题新开对话；重复测量请重新提交回答。",
+      if (node.dataset.toolAction === "questions") {
+        const { generateChallenges } = await import(
+          "@/presentation/fingerprint-prompts.mjs"
         );
-      if (a === "reset") update({ model: "全部", payment: "全部", query: "" });
+        delete testFields.current["model-test-manual-form"];
+        update({
+          fingerprintMode: "manual",
+          fingerprintChallenges: generateChallenges(3),
+        });
+      }
+      if (a === "reset")
+        update({
+          model: "全部",
+          payment: "全部",
+          query: "",
+          ...(payload.path === "/" ? { kind: "全部" } : {}),
+        });
+      if (a === "compare-reload")
+        update({ comparisonRevision: (view.comparisonRevision || 0) + 1 });
       if (a === "view") {
         update({ view: v });
         localStorage.setItem("kugni.view", v);
@@ -975,6 +1502,8 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
       if (a === "menu-pick") update({ [node.dataset.menu || "sort"]: v });
       if (a === "detail-section") {
         const target = document.getElementById(v);
+        const fold = target?.closest<HTMLDetailsElement>("details.sd-fold");
+        if (fold) fold.open = true;
         target?.scrollIntoView({ behavior: "smooth", block: "start" });
         host
           .current!.querySelectorAll(".detail-tabs button")
@@ -984,6 +1513,84 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
               (b as HTMLElement).dataset.value === v,
             ),
           );
+      }
+      if (a === "free-resource-copy") await copy(v);
+      if (a === "free-resource-category")
+        update({
+          freeResourceFilters: {
+            ...(view.freeResourceFilters || {}),
+            category: v,
+            page: 1,
+          },
+        });
+      if (a === "free-resource-page") {
+        update({
+          freeResourceFilters: {
+            ...(view.freeResourceFilters || {}),
+            page: Number(v),
+          },
+        });
+        host.current
+          ?.querySelector(".fr-toolbar")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      if (a === "free-resource-reset")
+        update({
+          freeResourceFilters: {
+            query: "",
+            category: "all",
+            status: "active",
+            page: 1,
+          },
+        });
+      if (a === "detail-layout") {
+        const page = node.closest<HTMLElement>(".sd-page")!;
+        const focus = page.classList.toggle("sd-focus");
+        detailUi.current.focus = focus;
+        const toggle = page.querySelector('[data-action="detail-layout"]');
+        toggle?.setAttribute("aria-pressed", String(focus));
+        const label = toggle?.querySelector("span");
+        if (label) label.textContent = t(focus ? "显示资料栏" : "收起资料栏");
+      }
+      if (a === "detail-copy-api") await copy(v);
+      if (a === "detail-test-tab") {
+        detailUi.current.tab = v;
+        const page = node.closest(".sd-page")!;
+        page
+          .querySelectorAll<HTMLElement>('[data-action="detail-test-tab"]')
+          .forEach((button) => {
+            const active = button.dataset.value === v;
+            button.classList.toggle("active", active);
+            button.setAttribute("aria-pressed", String(active));
+          });
+        page
+          .querySelectorAll<HTMLElement>("[data-detail-test-panel]")
+          .forEach((panel) => {
+            panel.hidden = v !== "all" && panel.dataset.detailTestPanel !== v;
+          });
+      }
+      if (a === "detail-monitor-mode") {
+        const id = host.current!.querySelector<HTMLElement>(
+          "#source-model-browser",
+        )!.dataset.site!;
+        const next = new Map(view.detailViews || []);
+        const current = (next.get(id) || {}) as View;
+        next.set(id, {
+          ...current,
+          monitorMode: v,
+          monitorChannel: "",
+          monitorExpanded: false,
+        });
+        update({ detailViews: [...next] });
+      }
+      if (a === "detail-monitor-expand") {
+        const id = host.current!.querySelector<HTMLElement>(
+          "#source-model-browser",
+        )!.dataset.site!;
+        const next = new Map(view.detailViews || []);
+        const current = (next.get(id) || {}) as View;
+        next.set(id, { ...current, monitorExpanded: !current.monitorExpanded });
+        update({ detailViews: [...next] });
       }
       if (
         [
@@ -1097,6 +1704,36 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
       }
       if (memberAction === "logout") await logout();
       if (memberAction === "settings-tab") update({ settingsTab: v });
+      if (memberAction === "change-email")
+        update({ settingsTab: "security", emailChangeOpen: true });
+      if (memberAction === "notification-read") {
+        await send("/member/notifications/" + encodeURIComponent(v) + "/read/");
+        await loadMember();
+      }
+      if (memberAction === "email-change-code") {
+        if (!requireLogin()) return;
+        const form = node.closest<HTMLFormElement>("form")!;
+        const email = form.elements.namedItem("newEmail") as HTMLInputElement;
+        const password = form.elements.namedItem(
+          "currentPassword",
+        ) as HTMLInputElement;
+        if (!email.reportValidity() || !password.reportValidity()) return;
+        if (Date.now() < Number(node.dataset.nextEmailCode || 0)) {
+          setMessage("请间隔 60 秒再获取验证码");
+          return;
+        }
+        (node as HTMLButtonElement).disabled = true;
+        try {
+          const result = await send<{ message: string }>(
+            "/auth/email-change/code/",
+            { email: email.value, current: password.value },
+          );
+          node.dataset.nextEmailCode = String(Date.now() + 60000);
+          setMessage(result.message);
+        } finally {
+          (node as HTMLButtonElement).disabled = false;
+        }
+      }
       if (memberAction === "submission-filter") update({ submissionFilter: v });
       if (memberAction === "application") {
         const row = member.applications?.find((r: View) => r.id === v);
@@ -1113,6 +1750,17 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
       if (memberAction === "copy-invite")
         await copy("https://www.kugni.com/auth/register/?invite=" + user?.id);
       if (memberAction === "copy-code" && user) await copy(user.id);
+      if (memberAction === "copy-reward-code" && user) {
+        const redemption = member.points?.redemptions?.find(
+          (r: View) => r.id === node.dataset.redemptionId,
+        );
+        const codes = redemption?.codes || [];
+        const value =
+          node.dataset.codeIndex === "all"
+            ? codes.map((item: View) => item.value).join("\n")
+            : codes[Number(node.dataset.codeIndex)]?.value;
+        if (value) await copy(value);
+      }
       if (
         memberAction === "checkin" ||
         node.hasAttribute("data-points-claim")
@@ -1149,19 +1797,32 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
             e(reward.cost) +
             "</dd></div><div><dt>兑换后剩余</dt><dd>" +
             (member.points.balance - Number(reward.cost)) +
-            '</dd></div></dl><p>提交后扣除积分，权益按平台审核结果发放。</p><div class="points-dialog-actions"><button class="member-button member-secondary" data-action="close">再想想</button><button class="member-button" data-points-confirm="' +
+            "</dd></div></dl><p>" +
+            (reward.deliveryMode === "自动发码"
+              ? `本次将自动发放 ${Number(reward.codesPerRedemption || 1)} 枚兑换码，库存不足时不会扣除积分。`
+              : "提交后扣除积分，由平台处理发放。") +
+            '</p><div class="points-dialog-actions"><button class="member-button member-secondary" data-action="close">再想想</button><button class="member-button" data-points-confirm="' +
             e(reward.id) +
             '">确认兑换</button></div></div>',
         );
       }
       if (node.dataset.pointsConfirm) {
         if (!requireLogin()) return;
-        const result = await send<{ message: string }>(
-          "/member/points/redeem/" + node.dataset.pointsConfirm + "/",
-        );
-        modal.current?.close();
-        await loadMember();
-        setMessage(result.message);
+        if (redeemPending.current) return;
+        redeemPending.current = true;
+        const button = node as HTMLButtonElement;
+        button.disabled = true;
+        try {
+          const result = await send<{ message: string }>(
+            "/member/points/redeem/" + node.dataset.pointsConfirm + "/",
+          );
+          modal.current?.close();
+          await loadMember();
+          setMessage(result.message);
+        } finally {
+          redeemPending.current = false;
+          button.disabled = false;
+        }
       }
       if (node.hasAttribute("data-points-rules"))
         showModal(
@@ -1207,6 +1868,26 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
     if (!form.matches("form")) return;
     if (form.hasAttribute("data-catalog-filter")) return;
     event.preventDefault();
+    if (form.id === "home-find-form") {
+      const term = String(new FormData(form).get("q") || "");
+      const search = homeSearchTerm(term, presentation.modelChoices);
+      if (search.model !== "全部") {
+        navigate("/stations/?model=" + encodeURIComponent(search.model) + "#directory");
+        return;
+      }
+      inputFocus.current = { selector: "#home-search-query", position: null };
+      update({ ...search, sort: "recommended" });
+      return;
+    }
+    const priceForm = (event.target as HTMLElement).closest<HTMLFormElement>(
+      "#price-form",
+    );
+    if (priceForm) {
+      const field = priceForm.querySelector<HTMLInputElement>("#cost-model");
+      field?.dispatchEvent(new Event("change", { bubbles: true }));
+      return;
+    }
+
     if (busy) return;
     const f = new FormData(form),
       value = (name: string) => String(f.get(name) || "");
@@ -1245,6 +1926,20 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
       } else if (form.id === "member-forgot-form") {
         await send("/auth/password-reset/request/", { email: value("email") });
         setMessage("如邮箱已注册，重置指引将发送到邮箱。");
+      } else if (form.id === "member-email-change-form") {
+        if (!requireLogin()) return;
+        const result = await send<{ message: string }>(
+          "/auth/email-change/confirm/",
+          {
+            email: value("newEmail"),
+            current: value("currentPassword"),
+            code: value("code"),
+          },
+        );
+        form.reset();
+        await refresh();
+        update({ emailChangeOpen: false });
+        setMessage(result.message);
       } else if (form.id === "member-profile-form") {
         if (!requireLogin()) return;
         await send(
@@ -1340,23 +2035,31 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
           ? "糖果测试"
           : payload.path.includes("fingerprint")
             ? "模型指纹"
-            : value("testType") || "基础可用性";
+            : value("testType") || "中转站检测";
         const data = await send<View>("/tests/executions/", {
           baseUrl: value("endpoint"),
           secret,
           model: value("model"),
-          protocol:
-            protocolNames[value("protocol")] || "OpenAI Chat Completions",
+          protocol: "auto",
           type,
           ...(type === "糖果测试"
             ? { questionCount: Number(value("count") || 10) }
             : {}),
         });
         form
-          .querySelectorAll<HTMLInputElement>("input[type=password]")
+          .querySelectorAll<HTMLInputElement>('input[name="key"], #tool-api-key')
           .forEach((i) => (i.value = ""));
-        setJob({ ...data, reports: [] });
-        setMessage("检测已进入队列，请等待实际结果。");
+        for (const fields of Object.values(testFields.current)) {
+          for (const key of ["key", "tool-api-key"])
+            if (fields[key]) fields[key].value = "";
+        }
+        trackTest('test_start', String(data.id));
+        router.push(
+          localePath(
+            "/tools/api-check/executions/" + encodeURIComponent(data.id) + "/",
+            locale,
+          ),
+        );
       } else if (form.id === "model-test-manual-form") {
         if (!requireLogin()) return;
         const result = await send<{ id: string }>(
@@ -1364,9 +2067,17 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
           {
             model: value("manualModel") || "手动样本",
             answers: [value("answer0"), value("answer1"), value("answer2")],
+            expectedCounts: presentation.window.KUGNI_MODEL_TEST.sampleLengths,
           },
         );
-        navigate("/tools/api-check/reports/" + result.id + "/");
+        trackTest('test_start', result.id);
+        trackTest('test_complete', result.id);
+        router.push(
+          localePath(
+            "/tools/api-check/reports/" + encodeURIComponent(result.id) + "/",
+            locale,
+          ),
+        );
       } else if (form.id === "provider-search")
         update({ providerQuery: value("q") });
       else if (form.id === "model-search") update({ modelQuery: value("q") });
@@ -1379,33 +2090,13 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
   useEffect(() => {
     const id = new URLSearchParams(payload.query).get("execution");
     if (!id || !user || payload.path !== "/tools/history") return;
-    let active = true;
-    api<View>("/tests/executions/" + id + "/")
-      .then((job) => {
-        if (active)
-          showModal(
-            "<h2>" +
-              presentation.templates.esc(job.name) +
-              "</h2><p>执行状态：" +
-              presentation.templates.esc(job.status) +
-              "</p>" +
-              job.reports
-                .map(
-                  (r: View) =>
-                    '<p><a href="/tools/api-check/reports/' +
-                    encodeURIComponent(r.id) +
-                    '/">' +
-                    presentation.templates.esc(r.model + " · " + r.type) +
-                    " 查看报告 →</a></p>",
-                )
-                .join(""),
-          );
-      })
-      .catch((e) => setMessage(e.message));
-    return () => {
-      active = false;
-    };
-  }, [payload.path, payload.query, user?.id]);
+    router.replace(
+      localePath(
+        "/tools/api-check/executions/" + encodeURIComponent(id) + "/",
+        locale,
+      ),
+    );
+  }, [payload.path, payload.query, user?.id, locale, router]);
   const resetConfirm = payload.path === "/auth/password-reset/confirm";
   const privatePath =
     /^\/account(?:\/|$)/.test(payload.path) &&
@@ -1416,6 +2107,14 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
       data-theme={theme}
       ref={host}
       onClick={click}
+      onErrorCapture={(event) => {
+        const target = event.target;
+        if (
+          target instanceof HTMLImageElement &&
+          target.hasAttribute("data-resource-image")
+        )
+          target.hidden = true;
+      }}
       onSubmit={submit}
       onPointerOver={(e) => {
         if (width <= 1100) return;
@@ -1447,12 +2146,33 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
           navTimer.current = setTimeout(closeNavigation, 160);
       }}
     >
+      <SiteAnnouncement path={payload.path} locale={locale} translate={t} />
+      {stationTest &&
+      payload.stations.find((station) => station.slug === stationTest.slug) ? (
+        <StationTestDialog
+          station={
+            payload.stations.find(
+              (station) => station.slug === stationTest.slug,
+            )!
+          }
+          initialKind={stationTest.kind}
+          initialFamily={stationTest.family}
+          locale={locale}
+          t={t}
+          close={() => setStationTest(null)}
+        />
+      ) : null}
       <header
         className="header"
         id="header"
         dangerouslySetInnerHTML={{ __html: presentation.header }}
       />
       <main id="main" tabIndex={-1} aria-busy={busy || undefined}>
+        <div data-partner-slot="sponsor" />
+        {showsListTopAds(payload.path) &&
+          !presentation.main.includes('data-partner-slot="list_top"') && (
+            <div data-partner-slot="list_top" />
+          )}
         {privatePath && !loading && !user ? (
           <div className="container page">
             <h1>{t("登录后查看你的个人空间")}</h1>
@@ -1467,32 +2187,54 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
               {t("去登录 →")}
             </a>
           </div>
+        ) : payload.path === "/free-resources/giveaways" ? (
+          <LotteryPage
+            initial={payload.lottery}
+            locale={locale}
+            translations={payload.translations}
+          />
+        ) : payload.path === "/tools/claude-environment-check" ? (
+          <ClaudeEnvironment locale={locale} />
+        ) : executionId ? (
+          <ProbeExecution
+            key={executionId}
+            executionId={executionId}
+            locale={locale}
+            translate={t}
+          />
+        ) : reportId &&
+          reportRecord?.id === reportId &&
+          reportRecord.type === "鹈鹕测试" ? (
+          <PelicanReport
+            record={reportRecord}
+            token={new URLSearchParams(payload.query).get("token") || ""}
+            locale={locale}
+            t={t}
+          />
         ) : reportId ? (
           <div
             className="container page"
             dangerouslySetInnerHTML={{
-              __html: reportRecord
-                ? reportRecord.type === "糖果测试" &&
-                  reportRecord.evidence.success &&
-                  reportRecord.score != null
-                  ? presentation.finalize(
-                      presentation.window.KUGNI_TOOL_REPORTS.candyView(
-                        reportView(reportRecord),
-                      ),
-                    )
-                  : reportRecord.type === "模型指纹" &&
-                      reportRecord.evidence.success
+              __html:
+                reportRecord && reportRecord.id === reportId
+                  ? reportRecord.type === "糖果测试"
                     ? presentation.finalize(
-                        presentation.window.KUGNI_TOOL_REPORTS.fingerprintView(
+                        presentation.window.KUGNI_TOOL_REPORTS.candyView(
                           reportView(reportRecord),
                         ),
                       )
-                    : presentation.finalize(
-                        basicReport(reportRecord, presentation.templates.esc),
-                      )
-                : presentation.finalize(
-                    '<section class="connection-report"><h1>检测报告</h1><p>正在读取报告，或当前账户无权访问。</p></section>',
-                  ),
+                    : reportRecord.type === "模型指纹"
+                      ? presentation.finalize(
+                          presentation.window.KUGNI_TOOL_REPORTS.fingerprintView(
+                            reportView(reportRecord),
+                          ),
+                        )
+                      : presentation.finalize(
+                          basicReport(reportRecord, presentation.templates.esc),
+                        )
+                  : presentation.finalize(
+                      '<section class="connection-report"><h1>检测报告</h1><p>正在读取报告，或当前账户无权访问。</p></section>',
+                    ),
             }}
           />
         ) : resetConfirm ? (
@@ -1508,19 +2250,38 @@ export function PublicSite({ payload }: { payload: PublicPayload }) {
         ) : (
           <div dangerouslySetInnerHTML={{ __html: presentation.main }} />
         )}
-        {user && payload.path.replace(/\/$/, "") === "/account/settings" && (
-          <EmailVerification locale={locale} />
-        )}
-        {job && (
-          <section className="container page">
-            <p role="status">
-              {t("检测状态：")}
-              {job.status} · {job.completed || 0} / {job.total || 1}
-            </p>
-            {job.error && <p>{t(job.error)}</p>}
-          </section>
-        )}
+        {user &&
+          verificationHost &&
+          createPortal(<EmailVerification locale={locale} />, verificationHost)}
       </main>
+      {view.stationModelSlug && (
+        <StationModelPanel
+          key={view.stationModelSlug}
+          slug={view.stationModelSlug}
+          name={
+            payload.stations.find(
+              (station) => station.slug === view.stationModelSlug,
+            )?.name || ""
+          }
+          locale={locale}
+          host={host}
+          revision={presentation.main}
+          close={() => {
+            inputFocus.current = {
+              selector: `[data-station-models="${CSS.escape(view.stationModelSlug)}"]`,
+              position: null,
+            };
+            update({ stationModelSlug: "" });
+          }}
+        />
+      )}
+      <PublicAdvertising
+        ads={advertisements}
+        path={payload.path}
+        revision={presentation.main}
+        host={host}
+        english={locale === "en"}
+      />
       <footer
         id="footer"
         dangerouslySetInnerHTML={{ __html: presentation.footer }}

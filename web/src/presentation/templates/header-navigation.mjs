@@ -27,9 +27,20 @@ export default function create(window) {
         ["检测记录", "#/check/history"],
         ["模型指纹测试", "#/check/fingerprint"],
         ["糖果测试", "#/check/candy"],
+        ["Claude 环境检测", "#/check/claude-environment"],
       ],
     },
-    { id: "benefits", label: "福利广场", url: "#/benefits" },
+    {
+      id: "free-resources",
+      label: "免费资源",
+      url: "#/free-resources",
+      menu: "free-resources",
+      items: [
+        ["免费羊毛", "#/free-resources"],
+        ["免费抽奖", "#/free-resources/giveaways"],
+        ["免费兑换码", "#/free-resources/redeem-codes"],
+      ],
+    },
     { id: "points", label: "赚积分", url: "#/account/points" },
   ];
 

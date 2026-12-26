@@ -6,6 +6,9 @@ import { siteURL } from "@/lib/server-api";
 import "@/styles/platform.css";
 import "./foundation.css";
 import "@/styles/operational.css";
+import "@/styles/content-cards.css";
+import "@/styles/clipboard.css";
+import "@/styles/claude-environment.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteURL),

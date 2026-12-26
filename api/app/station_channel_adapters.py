@@ -46,6 +46,9 @@ def channel_rows(remote, cfg):
     from .station_source_adapters import expiry, number
     from .station_sources import plain, stamp
     adapter = cfg['statusAdapter']
+    if adapter == 'Sub2API 渠道监控 V3':
+        from .station_monitor_v3 import channel_rows as v3_channels
+        return v3_channels(remote, cfg)
     warnings = []
     if adapter == 'Sub2API 聚合监控':
         windows = {}

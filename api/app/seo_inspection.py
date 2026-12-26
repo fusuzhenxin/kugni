@@ -88,7 +88,7 @@ class WebReader:
 
     def read(self, path):
         if not safe_path(path): raise ValueError('巡检仅允许公开站内路径')
-        with self.client.stream('GET', self.base + path, timeout=60 if path == '/sitemap.xml' else 15) as response:
+        with self.client.stream('GET', self.base + path, timeout=60 if path.endswith('.xml') else 15) as response:
             content = bytearray()
             for chunk in response.iter_bytes():
                 content.extend(chunk)
@@ -99,26 +99,37 @@ class WebReader:
 
 
 def discover_paths(reader, locales):
-    code, _, raw = reader.read('/sitemap.xml')
-    if code != 200 or re.search(r'<!\s*(DOCTYPE|ENTITY)', raw, re.I): raise ValueError('站点地图不可读取或包含不支持的XML声明')
-    try: document = ElementTree.fromstring(raw)
-    except ElementTree.ParseError: raise ValueError('站点地图不是有效XML')
     origin = settings().site_url.rstrip('/')
-    paths = []
-    for item in document.iter():
-        if item.tag.rsplit('}', 1)[-1] != 'loc' or not item.text: continue
-        parsed = urlparse(item.text)
-        if parsed.netloc != urlparse(origin).netloc or not safe_path(parsed.path): continue
-        path = parsed.path
-        if ('英文' if path.startswith('/en/') else '中文') in locales: paths.append(path)
+    paths, all_paths, pending, visited = [], [], [('/sitemap.xml', 0)], set()
+    while pending:
+        path, depth = pending.pop(0)
+        if path in visited: continue
+        if depth > 2 or len(visited) >= 64: raise ValueError('站点地图索引超出巡检范围')
+        visited.add(path)
+        code, _, raw = reader.read(path)
+        if code != 200 or re.search(r'<!\s*(DOCTYPE|ENTITY)', raw, re.I): raise ValueError('站点地图不可读取或包含不支持的XML声明')
+        try: document = ElementTree.fromstring(raw)
+        except ElementTree.ParseError: raise ValueError('站点地图不是有效XML')
+        kind = document.tag.rsplit('}', 1)[-1]
+        if kind not in ['sitemapindex', 'urlset']: raise ValueError('不支持的站点地图类型')
+        for item in document.iter():
+            if item.tag.rsplit('}', 1)[-1] != 'loc' or not item.text: continue
+            parsed = urlparse(item.text.strip())
+            if parsed.netloc != urlparse(origin).netloc or parsed.scheme != urlparse(origin).scheme or parsed.query or parsed.fragment or not safe_path(parsed.path): continue
+            if kind == 'sitemapindex':
+                if not parsed.path.endswith('.xml'): continue
+                if '英文' not in locales and re.search(r'-en(?:-\d+)?\.xml$', parsed.path): continue
+                pending.append((parsed.path, depth + 1))
+            else:
+                all_paths.append(parsed.path)
+                if len(all_paths) > 100000: raise ValueError('站点地图页面超过巡检上限')
+                if ('英文' if parsed.path.startswith('/en/') else '中文') in locales: paths.append(parsed.path)
     if '英文' in locales:
         # Also inspect the English counterpart of Chinese pages currently held
         # out of the sitemap, so untranslated pages have an actionable finding.
-        for item in document.iter():
-            if item.tag.rsplit('}', 1)[-1] == 'loc' and item.text:
-                parsed = urlparse(item.text)
-                if parsed.netloc == urlparse(origin).netloc and safe_path(parsed.path) and not parsed.path.startswith('/en/'):
-                    paths.append('/en' + parsed.path if parsed.path != '/' else '/en/')
+        for path in all_paths:
+            if not path.startswith('/en/'):
+                paths.append('/en' + path if path != '/' else '/en/')
     return list(dict.fromkeys(paths))
 
 
@@ -133,7 +144,12 @@ def inspect_html(path, status, headers, html):
         add('http-status', f'页面返回 HTTP {status}', '错误')
         return issues, {'links': [], 'title': '', 'description': ''}
     soup = BeautifulSoup(html, 'html.parser')
-    title = soup.title.get_text(' ', strip=True) if soup.title else ''
+    # Next can stream HTML metadata after the main content. SVG chart tooltips
+    # also use <title>; they are not document metadata or duplicate page titles.
+    title_node = soup.head.find('title') if soup.head else None
+    if title_node is None:
+        title_node = next((node for node in soup.find_all('title') if not node.find_parent('svg')), None)
+    title = title_node.get_text(' ', strip=True) if title_node else ''
     description = soup.find('meta', attrs={'name': 'description'})
     description = description.get('content', '').strip() if description else ''
     if not title: add('title-missing', '缺少页面标题', '错误')
@@ -155,7 +171,8 @@ def inspect_html(path, status, headers, html):
     if html_lang.lower() not in (['en', 'en-us'] if path.startswith('/en/') else ['zh-cn', 'zh-hans']):
         add('html-lang', '页面语言属性与路径不一致', '错误', actual=html_lang)
     alternatives = {n.get('hreflang'): n.get('href') for n in soup.find_all('link', rel='alternate') if n.get('hreflang')}
-    if not withheld and not {'zh-CN', 'en', 'x-default'} <= alternatives.keys(): add('hreflang', '缺少完整的中英文对应链接')
+    if not withheld and (path.startswith('/en/') or alternatives) and not {'zh-CN', 'en', 'x-default'} <= alternatives.keys():
+        add('hreflang', '缺少完整的中英文对应链接')
     for language, url in alternatives.items():
         if urlparse(url).netloc != urlparse(settings().site_url).netloc:
             add('hreflang-origin', '语言链接指向其他域名', '错误', language=language, url=url)

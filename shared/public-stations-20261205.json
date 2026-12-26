@@ -1,0 +1,3255 @@
+{
+  "batch": "public-stations-20261205",
+  "checkedAt": "2026-12-05",
+  "selectionBasis": "公开维护项目中的重复收录与用户讨论，不使用未经验证的站点访问量。",
+  "items": [
+    {
+      "slug": "anyrouter",
+      "name": "AnyRouter",
+      "englishName": "AnyRouter",
+      "domain": "https://anyrouter.top",
+      "registerUrl": "https://anyrouter.top/register",
+      "logoSource": "https://anyrouter.top/logo.png",
+      "summary": "AnyRouter 是面向 Claude Code、Codex 等开发工具的社区公益 API 中转站，通过注册和签到发放免费调用额度。已有持续维护的社区接入教程；注册资格、赠额与开放型号可能调整，使用前请以官网控制台为准。",
+      "englishSummary": "AnyRouter is a community API relay for tools such as Claude Code and Codex, with free credits offered through registration and check-ins. Community integration guides are maintained publicly. Eligibility, credit grants and available models may change; confirm current terms in its console.",
+      "description": "AnyRouter 常见于 Claude Code 公益站与免费 API 接入教程，适合希望先用免费额度体验 AI 编程接口的用户。注册和签到是社区资料中常见的额度获取方式，部分注册入口对 LinuxDO 账号等级有要求。接入时可使用站方提供的 API 地址和专用 Key，具体模型、分组、每日赠额与调用限制应以官网控制台和最新公告为准。",
+      "englishDescription": "AnyRouter appears in community guides for free Claude Code and coding APIs. Registration and check-ins are commonly documented ways to receive credits, and some signup routes require an eligible LinuxDO account. Integrations use the API base URL and a dedicated key provided by the service. Models, groups, daily credit grants and request limits should be checked in the official console and current announcements.",
+      "listBenefit": "社区公益额度 · 注册条件以官网为准",
+      "englishBenefit": "Community credits · eligibility applies",
+      "models": [
+        "Claude",
+        "GPT"
+      ],
+      "seoTitle": "AnyRouter 公益 API 中转站：免费额度、Claude Code 与注册说明",
+      "englishTitle": "AnyRouter community API relay: free credits, Claude Code and signup",
+      "references": [
+        {
+          "url": "https://anyrouter.top/api/status",
+          "kind": "official-metadata",
+          "checkedAt": "2026-12-05",
+          "note": "访问验证限制"
+        },
+        {
+          "checkedAt": "2026-12-05",
+          "url": "https://github.com/millylee/anyrouter-check-in",
+          "kind": "community-project",
+          "stars": 1460,
+          "note": "持续维护的 AnyRouter / AgentRouter 多账号签到项目，直接提供这两站的接入文档。"
+        },
+        {
+          "checkedAt": "2026-12-05",
+          "url": "https://github.com/panxunying/ai-coding-welfare",
+          "kind": "community-directory",
+          "stars": 1472,
+          "note": "公开 AI 编程福利导航，收录站点与注册门槛。"
+        }
+      ],
+      "collectionBlocked": "官网元数据接口返回访问验证页面，未绕过验证；型号数量留空。",
+      "logo": "/uploads/public-stations/public-anyrouter-eb6de0ecc2fdb562.webp",
+      "logoSha256": "eb6de0ecc2fdb562306bf381b5facd17c809a631ea8746c4cf9ab1356804a580",
+      "sourceDate": "2026-12-05",
+      "dailyTime": "04:40",
+      "tags": [
+        "公益API",
+        "免费额度"
+      ],
+      "seoDescription": "AnyRouter 是面向 Claude Code、Codex 等开发工具的社区公益 API 中转站，通过注册和签到发放免费调用额度。已有持续维护的社区接入教程；注册资格、赠额与开放型号可能调整，使用前请以官网控制台为准。",
+      "englishSEODescription": "AnyRouter is a community API relay for tools such as Claude Code and Codex, with free credits offered through registration and check-ins. Community integration guides are maintained publicly. Eligibility, credit grants and available models may change; confirm current terms in its console.",
+      "snapshot": {},
+      "observedEcosystems": [
+        "Claude",
+        "GPT"
+      ]
+    },
+    {
+      "slug": "agentrouter",
+      "name": "AgentRouter",
+      "englishName": "AgentRouter",
+      "domain": "https://agentrouter.org",
+      "registerUrl": "https://agentrouter.org/register",
+      "logoSource": "https://agentrouter.org/logo.png",
+      "summary": "AgentRouter 是社区维护的公益 API 中转站，提供注册与签到免费额度，适合 AI 编程和日常接口体验。当前公开型号包含 GPT、Gemini 与 DeepSeek；部分型号有分组门槛，不能把旧教程中的支持范围当作实时可用列表。",
+      "englishSummary": "AgentRouter is a community API relay offering registration and check-in credits for coding and everyday API trials. Its current public catalog includes GPT, Gemini and DeepSeek. Some models require specific account groups; older tutorials may not reflect current availability.",
+      "description": "AgentRouter 提供 OpenAI 等兼容接口，社区有独立接入说明及签到工具，适合先领取免费额度再体验 AI 开发调用。公开型号目录覆盖 GPT、Gemini 与 DeepSeek，部分模型仅向特定分组开放。免费额度、账号注册资格和分组权限由站方配置，公开配置未开启在线充值。使用前可结合最新模型目录和公告核对当前支持范围，避免直接套用较早教程中的型号。",
+      "englishDescription": "AgentRouter offers OpenAI-compatible and other endpoints, with community setup guides and check-in tools for developers using free trial credits. Its public catalog covers GPT, Gemini and DeepSeek, with some models restricted to selected account groups. Credit grants, signup eligibility and access permissions are configured by the operator, and online top-ups are disabled in the public settings. Check the current catalog and announcements rather than relying on older model names in tutorials.",
+      "listBenefit": "注册/签到可领免费额度 · 部分型号限分组",
+      "englishBenefit": "Signup/check-in credits · group restrictions apply",
+      "seoTitle": "AgentRouter 公益 API 中转站：免费额度、签到与模型支持",
+      "englishTitle": "AgentRouter community API relay: free credits, check-ins and models",
+      "references": [
+        {
+          "url": "https://agentrouter.org/api/status",
+          "kind": "official-metadata",
+          "checkedAt": "2026-12-05",
+          "note": "已读取官方公开配置；不代表模型调用实测。"
+        },
+        {
+          "checkedAt": "2026-12-05",
+          "url": "https://github.com/millylee/anyrouter-check-in",
+          "kind": "community-project",
+          "stars": 1460,
+          "note": "AnyRouter 与 AgentRouter 均为项目内置支持站点。"
+        },
+        {
+          "checkedAt": "2026-12-05",
+          "url": "https://github.com/panxunying/ai-coding-welfare",
+          "kind": "community-directory",
+          "stars": 1472,
+          "note": "公开 AI 编程福利导航含 AgentRouter 接入教程。"
+        }
+      ],
+      "logo": "/uploads/public-stations/public-agentrouter-51e3c9b15ec6465f.webp",
+      "logoSha256": "51e3c9b15ec6465f87b45ad00423713bce280aca81081d98b0ee20cce89b1880",
+      "sourceDate": "2026-12-05",
+      "dailyTime": "04:45",
+      "tags": [
+        "公益API",
+        "免费额度"
+      ],
+      "seoDescription": "AgentRouter 是社区维护的公益 API 中转站，提供注册与签到免费额度，适合 AI 编程和日常接口体验。当前公开型号包含 GPT、Gemini 与 DeepSeek；部分型号有分组门槛，不能把旧教程中的支持范围当作实时可用列表。",
+      "englishSEODescription": "AgentRouter is a community API relay offering registration and check-in credits for coding and everyday API trials. Its current public catalog includes GPT, Gemini and DeepSeek. Some models require specific account groups; older tutorials may not reflect current availability.",
+      "models": [
+        "DeepSeek",
+        "Gemini",
+        "GPT"
+      ],
+      "snapshot": {
+        "pricing": {
+          "headers": [
+            "模型",
+            "分组",
+            "倍率",
+            "输入/输出",
+            "缓存",
+            "纯度",
+            "延迟"
+          ],
+          "rows": [
+            {
+              "cells": [
+                "deepseek-v4.1-flash",
+                "core",
+                "—",
+                "输入 4× / 输出 4×",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "deepseek-v4.1-flash",
+                "group": "core",
+                "groupRatio": null,
+                "modelRatio": 4,
+                "completionRatio": 4,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "未确认",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "openai",
+                  "anthropic"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "deepseek-v4.1-flash",
+                "default",
+                "1x",
+                "输入 4× / 输出 4×",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "deepseek-v4.1-flash",
+                "group": "default",
+                "groupRatio": 1,
+                "modelRatio": 4,
+                "completionRatio": 4,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "未确认",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "openai",
+                  "anthropic"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "deepseek-v4.1-flash",
+                "probation",
+                "—",
+                "输入 4× / 输出 4×",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "deepseek-v4.1-flash",
+                "group": "probation",
+                "groupRatio": null,
+                "modelRatio": 4,
+                "completionRatio": 4,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "未确认",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "openai",
+                  "anthropic"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "deepseek-v4.1-flash",
+                "svip",
+                "—",
+                "输入 4× / 输出 4×",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "deepseek-v4.1-flash",
+                "group": "svip",
+                "groupRatio": null,
+                "modelRatio": 4,
+                "completionRatio": 4,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "未确认",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "openai",
+                  "anthropic"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "deepseek-v4.1-flash",
+                "test",
+                "—",
+                "输入 4× / 输出 4×",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "deepseek-v4.1-flash",
+                "group": "test",
+                "groupRatio": null,
+                "modelRatio": 4,
+                "completionRatio": 4,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "未确认",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "openai",
+                  "anthropic"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "gemini-4-carbon",
+                "core",
+                "—",
+                "输入 2× / 输出 5×",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "gemini-4-carbon",
+                "group": "core",
+                "groupRatio": null,
+                "modelRatio": 2,
+                "completionRatio": 5,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "未确认",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "gemini",
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "gemini-4-carbon",
+                "svip",
+                "—",
+                "输入 2× / 输出 5×",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "gemini-4-carbon",
+                "group": "svip",
+                "groupRatio": null,
+                "modelRatio": 2,
+                "completionRatio": 5,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "未确认",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "gemini",
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "gemini-4-carbon",
+                "test",
+                "—",
+                "输入 2× / 输出 5×",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "gemini-4-carbon",
+                "group": "test",
+                "groupRatio": null,
+                "modelRatio": 2,
+                "completionRatio": 5,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "未确认",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "gemini",
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "gemini-4-neon",
+                "core",
+                "—",
+                "输入 2× / 输出 5×",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "gemini-4-neon",
+                "group": "core",
+                "groupRatio": null,
+                "modelRatio": 2,
+                "completionRatio": 5,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "未确认",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "gemini",
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "gemini-4-neon",
+                "svip",
+                "—",
+                "输入 2× / 输出 5×",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "gemini-4-neon",
+                "group": "svip",
+                "groupRatio": null,
+                "modelRatio": 2,
+                "completionRatio": 5,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "未确认",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "gemini",
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "gemini-4-neon",
+                "test",
+                "—",
+                "输入 2× / 输出 5×",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "gemini-4-neon",
+                "group": "test",
+                "groupRatio": null,
+                "modelRatio": 2,
+                "completionRatio": 5,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "未确认",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "gemini",
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "gpt-6.2-sol",
+                "core",
+                "—",
+                "输入 6× / 输出 5×",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "gpt-6.2-sol",
+                "group": "core",
+                "groupRatio": null,
+                "modelRatio": 6,
+                "completionRatio": 5,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "未确认",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "gpt-6.2-sol",
+                "default",
+                "1x",
+                "输入 6× / 输出 5×",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "gpt-6.2-sol",
+                "group": "default",
+                "groupRatio": 1,
+                "modelRatio": 6,
+                "completionRatio": 5,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "未确认",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "gpt-6.2-sol",
+                "probation",
+                "—",
+                "输入 6× / 输出 5×",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "gpt-6.2-sol",
+                "group": "probation",
+                "groupRatio": null,
+                "modelRatio": 6,
+                "completionRatio": 5,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "未确认",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "gpt-6.2-sol",
+                "svip",
+                "—",
+                "输入 6× / 输出 5×",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "gpt-6.2-sol",
+                "group": "svip",
+                "groupRatio": null,
+                "modelRatio": 6,
+                "completionRatio": 5,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "未确认",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "gpt-6.2-sol",
+                "test",
+                "—",
+                "输入 6× / 输出 5×",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "gpt-6.2-sol",
+                "group": "test",
+                "groupRatio": null,
+                "modelRatio": 6,
+                "completionRatio": 5,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "未确认",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            }
+          ],
+          "modelIds": [
+            "deepseek-v4.1-flash",
+            "gemini-4-carbon",
+            "gemini-4-neon",
+            "gpt-6.2-sol"
+          ],
+          "modelCount": 4,
+          "groupCount": 5,
+          "sourceUrl": "https://agentrouter.org/pricing",
+          "sourceApiUrl": "https://agentrouter.org/api/pricing",
+          "collectedAt": "2026-12-05T15:17:27.511318",
+          "dataAsOf": "2026-12-05",
+          "currency": "未确认",
+          "tokenPriceBase": null,
+          "unitVerified": false,
+          "pricingVersion": "",
+          "billingRules": {},
+          "warnings": [
+            "未配置已核实的币种/Token基准单价；保留来源倍率，不推测金额"
+          ]
+        },
+        "notices": [
+          {
+            "identity": "notice",
+            "body": "**gemini-4-carbon 和 gemini-4-neon 现已上线**。由于资源有限，为尽可能保障使用体验，本次先向 **core 分组**用户开放。大家且用且珍惜。\n\n---\n\n**gemini-4-carbon and gemini-4-neon are now live**. With limited capacity, we’re opening access to **core group** members first to help manage demand and support a better experience. Please use the models as needed and make the most of the available capacity.",
+            "name": "站点公告",
+            "publishedAt": "",
+            "sourceUrl": "https://agentrouter.org/api/notice"
+          },
+          {
+            "identity": "console:19",
+            "body": "📢 重要通知\nclaude-opus-5.5 暂时下线，恢复时间另行通知。\ngpt-6-astra 取消限量，现已全天候供应，欢迎随时使用。\ngpt-6.1sol 不限量低倍率供应，建议优先使用。\n\n📢 Important Notice\nclaude-opus-5.5 is temporarily unavailable. Further updates will follow.\ngpt-6-astra is now unlimited and available all day.\ngpt-6.1sol is available without limits at a low multiplier. We recommend using it first.",
+            "name": "📢 重要通知",
+            "publishedAt": "2026-10-24T19:20:39.237Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          },
+          {
+            "identity": "console:18",
+            "body": "### 📢 供应调整公告 / Supply Adjustment Notice\n\n即日起，**claude-opus-5-5** 模型将实行单独限量供应。每日于**北京时间 9:00**（对应 **UTC 1:00**）投放额度，**用完即止**。\n\nEffective immediately, the **claude-opus-5-5** model will be supplied in limited quantities. Quotas will be released daily at **09:00 Beijing Time (UTC+8) / 01:00 UTC** on a **first-come, first-served basis** while stocks last.",
+            "name": "### 📢 供应调整公告 / Supply Adjustment Notice",
+            "publishedAt": "2026-10-19T03:35:20.513Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          },
+          {
+            "identity": "console:17",
+            "body": "【分组调整】\n不当使用者（非编程用户或使用不支持客户端）将进入 **probation** 分组，**倍率翻倍**并动态更新，以减少浪费。请珍惜额度。\n\n✅支持客户端：\nclaude-code⭐, codex⭐, openclaw, pi, opencode, ohmyopencode, kilo-code, roocode, cline, crush, droid, qwencode, hermes, zcode, qoder, kimi code, craft-agent, trae, github-copilot, workbuddy, cursor, deepseek-harness, mimo-code",
+            "name": "【分组调整】",
+            "publishedAt": "2026-09-18T09:37:17.000Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          },
+          {
+            "identity": "console:16",
+            "body": "为保障服务长期运行，Claude 和 GPT 模型已调整为限量供应，每日分批次发放，用完即止。最新的投放时间为🕙北京时间10:00和19:00（对应UTC时间02:00和11:00），请大家注意时间变更，避免跑空。🕙\n\n额度用完后会报错“402 Budget pool quota has been exhausted.”，等待下一批或切换至 DeepSeek即可继续使用。",
+            "name": "为保障服务长期运行，Claude 和 GPT 模型已调整为限量供应，每日分批次发放，用完即止。最新的投放时间为🕙北京时间10:00和19:00（对应UTC时间0",
+            "publishedAt": "2026-08-28T03:19:38.000Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          },
+          {
+            "identity": "console:15",
+            "body": "📢 备用域名正式上线\n\n为进一步提升服务可用性，本站现已推出备用域名：🔗 https://ps.air-outer.com\n\n访问不了原域名的中国大陆用户可使用此域名，备用域名支持 API 接口调用 与 官网访问，与原域名功能完全一致。\n\n原域名 https://agentrouter.org 可继续使用。",
+            "name": "📢 备用域名正式上线",
+            "publishedAt": "2026-07-28T11:36:56.123Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          },
+          {
+            "identity": "console:14",
+            "body": "🎁 官方社区平台汇总\n\n欢迎加入或关注以下官方渠道，获取最新动态与支持：\n\n📱 QQ 群（会定期清人，没进多试几次）\n· 1群：1054950616\n· 2群：1091388133\n· 3群：700583832\n\n💬 Discord（有中文交流频道）\nhttps://discord.gg/HgekCyHJqB\n\n🐦 X（Twitter）\nhttps://x.com/AgentRouter_0",
+            "name": "🎁 官方社区平台汇总",
+            "publishedAt": "2026-07-16T05:33:27.416Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          },
+          {
+            "identity": "console:13",
+            "body": "📢 不当使用行为封禁说明\n\n为维护服务公平，平台禁止以下不当行为：\n· 批量注册/获取额度\n· 自动化刷量套利\n· 转售、共享账号及额度\n· 虚假邀请欺诈\n· 恶意绕过限制、干扰服务\n\n违规账号将封禁，名单见 Discord 🚫blocked-history 频道。\n申诉请联系：agent_router_org@163.com",
+            "name": "📢 不当使用行为封禁说明",
+            "publishedAt": "2026-06-30T05:33:09.000Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          },
+          {
+            "identity": "console:12",
+            "body": "因受到恶意举报影响，近期服务稳定性遇到巨大挑战，导致Claude系列模型大规模停用。\n\n为保障后续提升服务质量、及时同步信息，我们已启用新的官方 Discord，并在新的官方X更新动态。\n\n为避免走失，请大家有序移步：\n\n新的 Discord： 👉 https://discord.gg/aYq5B4RW3\n\n官方 X： 👉 @AgentRouter_0 https://x.com/AgentRouter_0\n\n且用且珍惜",
+            "name": "因受到恶意举报影响，近期服务稳定性遇到巨大挑战，导致Claude系列模型大规模停用。",
+            "publishedAt": "2026-05-14T07:50:13.787Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          },
+          {
+            "identity": "console:11",
+            "body": "English Announcement see in  [Discord](https://discord.gg/V6kaP6Rg44)",
+            "name": "English Announcement see in  [Discord](https://discord.gg/V6kaP6Rg44)",
+            "publishedAt": "2025-11-08T15:02:50.963Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          },
+          {
+            "identity": "console:10",
+            "body": "上游出现故障，寻找新的上游中。",
+            "name": "上游出现故障，寻找新的上游中。",
+            "publishedAt": "2025-10-18T18:51:40.972Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          },
+          {
+            "identity": "console:9",
+            "body": "近期发现有开发者试图 hack 系统，突破系统限制；发现后将会直接封号。本站目标还是服务于开发者，而非提供稳定的大模型调用服务，如有诉求，建议直接前往 openrouter 或各家模型官方。",
+            "name": "近期发现有开发者试图 hack 系统，突破系统限制；发现后将会直接封号。本站目标还是服务于开发者，而非提供稳定的大模型调用服务，如有诉求，建议直接前往 open",
+            "publishedAt": "2025-10-18T11:58:20.914Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          },
+          {
+            "identity": "console:8",
+            "body": "支持登录签到；签到送 $25 Credit",
+            "name": "支持登录签到；签到送 $25 Credit",
+            "publishedAt": "2025-10-15T03:51:24.093Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          },
+          {
+            "identity": "console:7",
+            "body": "Github Stars 超过 500 的用户，可以加群 1062402186 ，找群主申请额外的 credit",
+            "name": "Github Stars 超过 500 的用户，可以加群 1062402186 ，找群主申请额外的 credit",
+            "publishedAt": "2025-09-28T22:44:08.012Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          },
+          {
+            "identity": "console:6",
+            "body": "上新支持 GLM-4.5 模型，价格便宜，几乎无限用。",
+            "name": "上新支持 GLM-4.5 模型，价格便宜，几乎无限用。",
+            "publishedAt": "2025-09-24T12:21:13.675Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          },
+          {
+            "identity": "console:4",
+            "body": "QQ 群：1062402186 ；群内不定时抽 $100 兑换码",
+            "name": "QQ 群：1062402186 ；群内不定时抽 $100 兑换码",
+            "publishedAt": "2025-09-23T10:53:43.917Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          },
+          {
+            "identity": "console:3",
+            "body": "部分用户搞黄色，导致我们被上游封号。相关用户已经封禁；如果有误封，可以联系微信 agentrouter 或邮箱 agent_router_org@163.com",
+            "name": "部分用户搞黄色，导致我们被上游封号。相关用户已经封禁；如果有误封，可以联系微信 agentrouter 或邮箱 agent_router_org@163.com",
+            "publishedAt": "2025-09-22T08:36:09.738Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          },
+          {
+            "identity": "console:2",
+            "body": "目前支持客户端 Claude Code，Codex，Roo Code，Qwen Code。详情可查看 [文档](https://docs.agentrouter.org/start.html)",
+            "name": "目前支持客户端 Claude Code，Codex，Roo Code，Qwen Code。详情可查看 [文档](https://docs.agentrouter",
+            "publishedAt": "2025-09-16T01:36:17.579Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          },
+          {
+            "identity": "console:1",
+            "body": "站点维护中，预计 2025.09.16 09:00 可用。着急可联系微信 agentrouter",
+            "name": "站点维护中，预计 2025.09.16 09:00 可用。着急可联系微信 agentrouter",
+            "publishedAt": "2025-09-15T14:54:01.618Z",
+            "sourceUrl": "https://agentrouter.org/api/status"
+          }
+        ]
+      },
+      "observedEcosystems": [
+        "DeepSeek",
+        "Gemini",
+        "GPT"
+      ]
+    },
+    {
+      "slug": "bohe-api",
+      "name": "薄荷 API",
+      "englishName": "Bohe API",
+      "domain": "https://x666.me",
+      "registerUrl": "https://x666.me/register",
+      "logoSource": "https://i.111666.best/image/UQ3YrIrF59JZfaEFGJabrr.png",
+      "summary": "薄荷 API（薄荷公益站）通过 LinuxDO 授权接入，提供免费 API 额度以及独立签到、升星福利。当前公开目录以开放模型为主；介绍页与模型接口的更新节奏不同，具体型号和限流规则请查看控制台。",
+      "englishSummary": "Bohe API, also known as the Mint community relay, uses LinuxDO authorization and offers free API credits through separate check-in and account-level benefits. Its current public catalog mainly lists open models. The introduction page and model API update independently; confirm model IDs and rate limits in the console.",
+      "description": "薄荷 API 官网将服务定位为免费公益 API，并提供注册、令牌创建、签到和升星指引。通过 LinuxDO 授权接入后，可在控制台创建调用令牌，日常签到与升星福利通过独立入口领取。模型目录覆盖多种开放模型；介绍页与控制台可能存在更新差异，具体型号、免费额度、RPM 限流与账号等级条件应以站方最新规则为准。",
+      "englishDescription": "Bohe API describes itself as a free community API service and provides guides for signup, API keys, check-ins and account levels. After LinuxDO authorization, users can create API keys in the console and access daily check-in and account-level benefits at a separate page. The catalog includes multiple open models. Since the introduction and console may update at different times, confirm current model IDs, credits, RPM limits and eligibility in the latest operator rules.",
+      "listBenefit": "免费公益 API · 独立签到与升星福利",
+      "englishBenefit": "Free community API · check-in and level benefits",
+      "seoTitle": "薄荷 API 公益站：LinuxDO 注册、免费额度与签到入口",
+      "englishTitle": "Bohe API community relay: LinuxDO signup, free credits and check-ins",
+      "references": [
+        {
+          "url": "https://x666.me/api/status",
+          "kind": "official-metadata",
+          "checkedAt": "2026-12-05",
+          "note": "已读取官方公开配置；不代表模型调用实测。"
+        },
+        {
+          "checkedAt": "2026-12-05",
+          "url": "https://github.com/aceHubert/newapi-ai-check-in",
+          "kind": "community-project",
+          "stars": 274,
+          "note": "公开维护的多站点签到项目明确收录该站，星数是项目热度，不是站点访问量。"
+        },
+        {
+          "checkedAt": "2026-12-05",
+          "url": "https://github.com/kirito8/free-newapi",
+          "kind": "community-directory",
+          "stars": 372,
+          "note": "免费与公益 API 导航，公开资料交叉核对。"
+        },
+        {
+          "checkedAt": "2026-12-05",
+          "url": "https://boheapi.668556.xyz",
+          "kind": "official-introduction",
+          "note": "由官网 /api/home_page_content 指向的官方介绍页，明确写明免费公益服务。"
+        },
+        {
+          "checkedAt": "2026-12-05",
+          "url": "https://qd.x666.me",
+          "kind": "official-benefits",
+          "note": "官方介绍页链接的签到、升星福利入口。"
+        }
+      ],
+      "logo": "/uploads/public-stations/public-bohe-api-fc32c351325affcb.webp",
+      "logoSha256": "fc32c351325affcba459e1aad339039a57629cf582f5519650fb699c94d38edb",
+      "sourceDate": "2026-12-05",
+      "dailyTime": "04:50",
+      "tags": [
+        "公益API",
+        "免费额度"
+      ],
+      "seoDescription": "薄荷 API（薄荷公益站）通过 LinuxDO 授权接入，提供免费 API 额度以及独立签到、升星福利。当前公开目录以开放模型为主；介绍页与模型接口的更新节奏不同，具体型号和限流规则请查看控制台。",
+      "englishSEODescription": "Bohe API, also known as the Mint community relay, uses LinuxDO authorization and offers free API credits through separate check-in and account-level benefits. Its current public catalog mainly lists open models. The introduction page and model API update independently; confirm model IDs and rate limits in the console.",
+      "models": [
+        "Grok",
+        "GPT",
+        "Gemini",
+        "GLM"
+      ],
+      "snapshot": {
+        "pricing": {
+          "headers": [
+            "模型",
+            "分组",
+            "倍率",
+            "输入/输出",
+            "缓存",
+            "纯度",
+            "延迟"
+          ],
+          "rows": [
+            {
+              "cells": [
+                "llama-guard-4-12b",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "llama-guard-4-12b",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "minimax-m3.1-flash",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "minimax-m3.1-flash",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "nemotron-3.5-embed-1b",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "nemotron-3.5-embed-1b",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "nemotron-3.5-super-vl",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "nemotron-3.5-super-vl",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "nemotron-3-embed-1b",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "nemotron-3-embed-1b",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "mercury-decide",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "mercury-decide",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "heygen-voice-1-turbo",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "heygen-voice-1-turbo",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "lfm-2.5-embedding-350m",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "lfm-2.5-embedding-350m",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "llama-3.1-nemotron-safety-guard-8b-v3",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "llama-3.1-nemotron-safety-guard-8b-v3",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "north-mini-code",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "north-mini-code",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "pplx-decider-flash-v1.3",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "pplx-decider-flash-v1.3",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "xing4.0-29b-a4b",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "xing4.0-29b-a4b",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "grok-4.5",
+                "level1",
+                "1x",
+                "$0.00001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "grok-4.5",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 1e-05,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "gpt-oss-20b",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "gpt-oss-20b",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "decision-model-preview",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "decision-model-preview",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "inkling",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "inkling",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "inkling-2-small",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "inkling-2-small",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai-video",
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "ernie-5.5-flash-preview",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "ernie-5.5-flash-preview",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "laguna-s-2.1",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "laguna-s-2.1",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "llama-nemotron-embed-vl-1b-v2",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "llama-nemotron-embed-vl-1b-v2",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "mammoth-1",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "mammoth-1",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "nemotron-3.5-embed-8b",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "nemotron-3.5-embed-8b",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "nemotron-3.5-super-vl-120b-a12b",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "nemotron-3.5-super-vl-120b-a12b",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "nemotron-3-nano-omni-30b-a3b-reasoning",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "nemotron-3-nano-omni-30b-a3b-reasoning",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "nemotron-3-ultra-550b-a55b",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "nemotron-3-ultra-550b-a55b",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "dots-3-note-preview",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "dots-3-note-preview",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "muse-glimmer-30b",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "muse-glimmer-30b",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "nemotron-3.5-lightning",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "nemotron-3.5-lightning",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "nemotron-3.5-rerank-8b",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "nemotron-3.5-rerank-8b",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "span-01-lite",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "span-01-lite",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "step-5-preview",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "step-5-preview",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "grok-4.7",
+                "level1",
+                "1x",
+                "$0.00001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "grok-4.7",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 1e-05,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "nemotron-3.5-bolt-e4b",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "nemotron-3.5-bolt-e4b",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "diffusiongemma-26b-a4b-it",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "diffusiongemma-26b-a4b-it",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "elephant-1",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "elephant-1",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "ling-3.2-flash",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "ling-3.2-flash",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "llama-3.2-90b-vision-instruct",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "llama-3.2-90b-vision-instruct",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "llama-nemotron-rerank-vl-1b-v2",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "llama-nemotron-rerank-vl-1b-v2",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "nemotron-parse-2.0",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "nemotron-parse-2.0",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "particle-1",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "particle-1",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "glm-4.5-flash",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "glm-4.5-flash",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "lfm-3-1.7b",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "lfm-3-1.7b",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "pplx-decider-v1.3",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "pplx-decider-v1.3",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "recraft-v4.1-flash-v2",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "recraft-v4.1-flash-v2",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "s2.1-pro-free",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "s2.1-pro-free",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "grok-4.6",
+                "level1",
+                "1x",
+                "$0.00001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "grok-4.6",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 1e-05,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "grok-4.7-build-fast",
+                "level1",
+                "1x",
+                "$0.00001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "grok-4.7-build-fast",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 1e-05,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "ising-calibration-1.5-31b",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "ising-calibration-1.5-31b",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "nemotron-3.5-lightning-30b-a3b",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "nemotron-3.5-lightning-30b-a3b",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "flint-v1.0",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "flint-v1.0",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "laguna-xs-2.1",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "laguna-xs-2.1",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "lfm-2.5-2.6b",
+                "level1",
+                "1x",
+                "$0.001 / 次",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "lfm-2.5-2.6b",
+                "group": "level1",
+                "groupRatio": 1,
+                "modelRatio": 0,
+                "completionRatio": 0,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 1,
+                "currency": "USD",
+                "unit": "次",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": 0.001,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            }
+          ],
+          "modelIds": [
+            "llama-guard-4-12b",
+            "minimax-m3.1-flash",
+            "nemotron-3.5-embed-1b",
+            "nemotron-3.5-super-vl",
+            "nemotron-3-embed-1b",
+            "mercury-decide",
+            "heygen-voice-1-turbo",
+            "lfm-2.5-embedding-350m",
+            "llama-3.1-nemotron-safety-guard-8b-v3",
+            "north-mini-code",
+            "pplx-decider-flash-v1.3",
+            "xing4.0-29b-a4b",
+            "grok-4.5",
+            "gpt-oss-20b",
+            "decision-model-preview",
+            "inkling",
+            "inkling-2-small",
+            "ernie-5.5-flash-preview",
+            "laguna-s-2.1",
+            "llama-nemotron-embed-vl-1b-v2",
+            "mammoth-1",
+            "nemotron-3.5-embed-8b",
+            "nemotron-3.5-super-vl-120b-a12b",
+            "nemotron-3-nano-omni-30b-a3b-reasoning",
+            "nemotron-3-ultra-550b-a55b",
+            "dots-3-note-preview",
+            "muse-glimmer-30b",
+            "nemotron-3.5-lightning",
+            "nemotron-3.5-rerank-8b",
+            "span-01-lite",
+            "step-5-preview",
+            "grok-4.7",
+            "nemotron-3.5-bolt-e4b",
+            "diffusiongemma-26b-a4b-it",
+            "elephant-1",
+            "ling-3.2-flash",
+            "llama-3.2-90b-vision-instruct",
+            "llama-nemotron-rerank-vl-1b-v2",
+            "nemotron-parse-2.0",
+            "particle-1",
+            "glm-4.5-flash",
+            "lfm-3-1.7b",
+            "pplx-decider-v1.3",
+            "recraft-v4.1-flash-v2",
+            "s2.1-pro-free",
+            "grok-4.6",
+            "grok-4.7-build-fast",
+            "ising-calibration-1.5-31b",
+            "nemotron-3.5-lightning-30b-a3b",
+            "flint-v1.0",
+            "laguna-xs-2.1",
+            "lfm-2.5-2.6b"
+          ],
+          "modelCount": 52,
+          "groupCount": 1,
+          "sourceUrl": "https://x666.me/pricing",
+          "sourceApiUrl": "https://x666.me/api/pricing",
+          "collectedAt": "2026-12-05T15:17:27.513465",
+          "dataAsOf": "2026-12-05",
+          "currency": "USD",
+          "tokenPriceBase": 2,
+          "unitVerified": true,
+          "pricingVersion": "a42d372ccf0b5dd13ecf71203521f9d2",
+          "billingRules": {},
+          "warnings": [],
+          "priceBasis": {
+            "method": "new-api-public-quota-config",
+            "currency": "USD",
+            "quotaPerUnit": 500000,
+            "displayExchangeRate": 1,
+            "tokenPriceBase": 2,
+            "sourceUrl": "https://x666.me/api/status",
+            "verifiedAt": "2026-12-05T15:17:27.513465"
+          }
+        },
+        "notices": [
+          {
+            "identity": "console:4",
+            "body": "老黄渠道模型名取消重定向，因为确实有点拉了太慢了，大家自己辨别",
+            "name": "老黄渠道模型名取消重定向，因为确实有点拉了太慢了，大家自己辨别",
+            "publishedAt": "2026-08-25T02:37:07.959Z",
+            "sourceUrl": "https://x666.me/api/status"
+          },
+          {
+            "identity": "console:3",
+            "body": "三星分组速率改成25次每5分钟，上架了三星用户专属分组coding-plus，65次每5分钟，要coding啥的去这个分组吧",
+            "name": "三星分组速率改成25次每5分钟，上架了三星用户专属分组coding-plus，65次每5分钟，要coding啥的去这个分组吧",
+            "publishedAt": "2026-08-18T03:09:25.421Z",
+            "sourceUrl": "https://x666.me/api/status"
+          },
+          {
+            "identity": "console:1",
+            "body": "微调了一下架构，codex分组改名为coding分组，二星以上可用",
+            "name": "微调了一下架构，codex分组改名为coding分组，二星以上可用",
+            "publishedAt": "2026-08-11T08:19:52.789Z",
+            "sourceUrl": "https://x666.me/api/status"
+          }
+        ]
+      },
+      "observedEcosystems": [
+        "Meta",
+        "MiniMax",
+        "Grok",
+        "GPT",
+        "ERNIE",
+        "StepFun",
+        "Gemini",
+        "GLM",
+        "NVIDIA"
+      ]
+    },
+    {
+      "slug": "huan-api",
+      "name": "Huan API",
+      "englishName": "Huan API",
+      "domain": "https://ai.huan666.de",
+      "registerUrl": "https://ai.huan666.de/sign-up",
+      "logoSource": "https://ai.huan666.de/logo.png",
+      "summary": "Huan API 是支持每日签到领取免费额度的社区公益中转站，通过 LinuxDO 账号授权接入。当前公开型号覆盖 Claude、DeepSeek 和 GLM，适合开发学习与接口体验；可用额度和模型范围随站方资源调整。",
+      "englishSummary": "Huan API is a community API relay with daily check-in credits and LinuxDO authorization. Its current public catalog covers Claude, DeepSeek and GLM for development, learning and API trials. Credit grants and model availability depend on operator resources.",
+      "description": "Huan API 提供每日签到额度，适合通过社区账号体验 Claude、DeepSeek、GLM 等模型接口。注册及登录需要满足 LinuxDO 信任等级等条件，实际赠额和分组权限以控制台为准。站方通过公告说明模型维护、恢复和接入变化，使用时可先核对当前型号目录和公告，再选择适合开发学习或轻量使用的接口。",
+      "englishDescription": "Huan API provides daily check-in credits for community users trying Claude, DeepSeek, GLM and other APIs. Signup and login require an eligible LinuxDO trust level, while grants and group permissions follow console rules. Announcements describe model maintenance, recovery and integration changes. Review the current catalog and notices before selecting an endpoint for learning, development or lightweight use.",
+      "listBenefit": "每日签到获取免费额度 · LinuxDO 授权",
+      "englishBenefit": "Daily check-in credits · LinuxDO authorization",
+      "seoTitle": "Huan API 公益中转站：每日签到、免费额度与模型目录",
+      "englishTitle": "Huan API community relay: daily check-ins, free credits and models",
+      "references": [
+        {
+          "url": "https://ai.huan666.de/api/status",
+          "kind": "official-metadata",
+          "checkedAt": "2026-12-05",
+          "note": "已读取官方公开配置；不代表模型调用实测。"
+        },
+        {
+          "checkedAt": "2026-12-05",
+          "url": "https://github.com/aceHubert/newapi-ai-check-in",
+          "kind": "community-project",
+          "stars": 274,
+          "note": "公开维护的多站点签到项目明确收录该站，星数是项目热度，不是站点访问量。"
+        },
+        {
+          "checkedAt": "2026-12-05",
+          "url": "https://github.com/kirito8/free-newapi",
+          "kind": "community-directory",
+          "stars": 372,
+          "note": "免费与公益 API 导航，公开资料交叉核对。"
+        }
+      ],
+      "logo": "/uploads/public-stations/public-huan-api-eb6de0ecc2fdb562.webp",
+      "logoSha256": "eb6de0ecc2fdb562306bf381b5facd17c809a631ea8746c4cf9ab1356804a580",
+      "sourceDate": "2026-12-05",
+      "dailyTime": "04:55",
+      "tags": [
+        "公益API",
+        "免费额度"
+      ],
+      "seoDescription": "Huan API 是支持每日签到领取免费额度的社区公益中转站，通过 LinuxDO 账号授权接入。当前公开型号覆盖 Claude、DeepSeek 和 GLM，适合开发学习与接口体验；可用额度和模型范围随站方资源调整。",
+      "englishSEODescription": "Huan API is a community API relay with daily check-in credits and LinuxDO authorization. Its current public catalog covers Claude, DeepSeek and GLM for development, learning and API trials. Credit grants and model availability depend on operator resources.",
+      "models": [
+        "Claude",
+        "DeepSeek",
+        "GLM"
+      ],
+      "snapshot": {
+        "pricing": {
+          "headers": [
+            "模型",
+            "分组",
+            "倍率",
+            "输入/输出",
+            "缓存",
+            "纯度",
+            "延迟"
+          ],
+          "rows": [
+            {
+              "cells": [
+                "claude-sonnet-4-6",
+                "default",
+                "1x",
+                "$2 / $10 · /M",
+                "$0.2 /M",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "claude-sonnet-4-6",
+                "group": "default",
+                "groupRatio": 1,
+                "modelRatio": 1,
+                "completionRatio": 5,
+                "cacheRatio": 0.1,
+                "cacheCreationRatio": 2.5,
+                "quotaType": 0,
+                "currency": "USD",
+                "unit": "百万 Token",
+                "input": 2,
+                "output": 10,
+                "cache": 0.2,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": true,
+                "endpoints": [
+                  "anthropic",
+                  "openai",
+                  "openai-response"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "claude-sonnet-4-6",
+                "svip",
+                "—",
+                "输入 1× / 输出 5×",
+                "0.1× 输入",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "claude-sonnet-4-6",
+                "group": "svip",
+                "groupRatio": null,
+                "modelRatio": 1,
+                "completionRatio": 5,
+                "cacheRatio": 0.1,
+                "cacheCreationRatio": 2.5,
+                "quotaType": 0,
+                "currency": "USD",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "anthropic",
+                  "openai",
+                  "openai-response"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "claude-sonnet-4-6",
+                "vip",
+                "—",
+                "输入 1× / 输出 5×",
+                "0.1× 输入",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "claude-sonnet-4-6",
+                "group": "vip",
+                "groupRatio": null,
+                "modelRatio": 1,
+                "completionRatio": 5,
+                "cacheRatio": 0.1,
+                "cacheCreationRatio": 2.5,
+                "quotaType": 0,
+                "currency": "USD",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "ratio",
+                "billingExpression": "",
+                "billingRuleId": "",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "anthropic",
+                  "openai",
+                  "openai-response"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "deepseek-v4.1-flash",
+                "default",
+                "1x",
+                "阶梯/动态计费",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "deepseek-v4.1-flash",
+                "group": "default",
+                "groupRatio": 1,
+                "modelRatio": 37.5,
+                "completionRatio": 1,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "USD",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "tiered_expr",
+                "billingExpression": "tier(\"base\", p * 0.3 + c * 1.2 + cr * 0.006)",
+                "billingRuleId": "f7f337a904118a9f8a47504c0bfdc1785762a33400d1b7f7e4334f1d8c3cdd01",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "glm-5.3",
+                "default",
+                "1x",
+                "阶梯/动态计费",
+                "—",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "glm-5.3",
+                "group": "default",
+                "groupRatio": 1,
+                "modelRatio": 37.5,
+                "completionRatio": 1,
+                "cacheRatio": null,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "USD",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "tiered_expr",
+                "billingExpression": "tier(\"base\", p * 1.4 + c * 4.4 + cr * 0.26)",
+                "billingRuleId": "7e13d23250c2a5c6201b49ce5f76fb0fab1b366233a3dc509673e059c2d67048",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            },
+            {
+              "cells": [
+                "glm-5.3-flash",
+                "default",
+                "1x",
+                "阶梯/动态计费",
+                "0.2× 输入",
+                "未测",
+                "—"
+              ],
+              "pricing": {
+                "modelId": "glm-5.3-flash",
+                "group": "default",
+                "groupRatio": 1,
+                "modelRatio": 0.075,
+                "completionRatio": 3.333333333333,
+                "cacheRatio": 0.2,
+                "cacheCreationRatio": null,
+                "quotaType": 0,
+                "currency": "USD",
+                "unit": "百万 Token",
+                "input": null,
+                "output": null,
+                "cache": null,
+                "pricePerCall": null,
+                "billingMode": "tiered_expr",
+                "billingExpression": "tier(\"base\", p * 0.15 + c * 0.49999999999995 + cr * 0.03)",
+                "billingRuleId": "65ac8a91bb77882111a05009d6f83dea2a361fa62fb61bca4224d3d78df4cec2",
+                "billingExpressionTruncated": false,
+                "unitVerified": false,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            }
+          ],
+          "modelIds": [
+            "claude-sonnet-4-6",
+            "deepseek-v4.1-flash",
+            "glm-5.3",
+            "glm-5.3-flash"
+          ],
+          "modelCount": 4,
+          "groupCount": 3,
+          "sourceUrl": "https://ai.huan666.de/pricing",
+          "sourceApiUrl": "https://ai.huan666.de/api/pricing",
+          "collectedAt": "2026-12-05T15:17:27.514933",
+          "dataAsOf": "2026-12-05",
+          "currency": "USD",
+          "tokenPriceBase": 2,
+          "unitVerified": false,
+          "pricingVersion": "a42d372ccf0b5dd13ecf71203521f9d2",
+          "billingRules": {
+            "f7f337a904118a9f8a47504c0bfdc1785762a33400d1b7f7e4334f1d8c3cdd01": "tier(\"base\", p * 0.3 + c * 1.2 + cr * 0.006)",
+            "7e13d23250c2a5c6201b49ce5f76fb0fab1b366233a3dc509673e059c2d67048": "tier(\"base\", p * 1.4 + c * 4.4 + cr * 0.26)",
+            "65ac8a91bb77882111a05009d6f83dea2a361fa62fb61bca4224d3d78df4cec2": "tier(\"base\", p * 0.15 + c * 0.49999999999995 + cr * 0.03)"
+          },
+          "warnings": [
+            "包含阶梯或动态计费，已保留来源规则，不用简单倍率估算金额"
+          ],
+          "priceBasis": {
+            "method": "new-api-public-quota-config",
+            "currency": "USD",
+            "quotaPerUnit": 500000,
+            "displayExchangeRate": 1,
+            "tokenPriceBase": 2,
+            "sourceUrl": "https://ai.huan666.de/api/status",
+            "verifiedAt": "2026-12-05T15:17:27.514933"
+          }
+        },
+        "notices": [
+          {
+            "identity": "notice",
+            "body": "# Grok 逐步恢复！！！\n\n## 提示：\ngrok-4.20-XXX 开头的模型最终请求的都是 grok-4.20-multi-agent-0309 ，只是 effort（思维强度不同），也都内置 web_search + x_search 工具，非常适合当作 Agent 搜索引擎使用！",
+            "name": "站点公告",
+            "publishedAt": "",
+            "sourceUrl": "https://ai.huan666.de/api/notice"
+          },
+          {
+            "identity": "console:8",
+            "body": "**Grok 全系模型更新！**\n\n*请使用全新的模型 ID 哦~*  \n*⚠️警告：旧的 Grok 模型 ID 已**全部废弃！***\n\n- grok-4.20-auto  \n- grok-4.20-fast  \n- grok-4.20-expert",
+            "name": "**Grok 全系模型更新！**",
+            "publishedAt": "2026-04-11T09:06:36.985Z",
+            "sourceUrl": "https://ai.huan666.de/api/status"
+          },
+          {
+            "identity": "console:7",
+            "body": "因为老马拉闸，Grok Free 普号已无 Grok-4.20 多agent！实测单个agent！建议Grok官网印度区付费上 SuperGrok 获取最强体验！",
+            "name": "因为老马拉闸，Grok Free 普号已无 Grok-4.20 多agent！实测单个agent！建议Grok官网印度区付费上 SuperGrok 获取最强体验",
+            "publishedAt": "2026-03-15T10:10:13.018Z",
+            "sourceUrl": "https://ai.huan666.de/api/status"
+          },
+          {
+            "identity": "console:5",
+            "body": "我们更新了[**用户协议**](https://ai.huan666.de/user-agreement)和[**隐私政策**](https://ai.huan666.de/privacy-policy)。",
+            "name": "我们更新了[**用户协议**](https://ai.huan666.de/user-agreement)和[**隐私政策**](https://ai.huan",
+            "publishedAt": "2026-02-27T09:26:48.149Z",
+            "sourceUrl": "https://ai.huan666.de/api/status"
+          },
+          {
+            "identity": "console:4",
+            "body": "现已上线claude-sonnet-4-6！纯官逆渠道。",
+            "name": "现已上线claude-sonnet-4-6！纯官逆渠道。",
+            "publishedAt": "2026-02-18T08:00:00.000Z",
+            "sourceUrl": "https://ai.huan666.de/api/status"
+          },
+          {
+            "identity": "console:3",
+            "body": "已上线最新 grok-4.20-beta 模型！",
+            "name": "已上线最新 grok-4.20-beta 模型！",
+            "publishedAt": "2026-02-17T13:30:00.000Z",
+            "sourceUrl": "https://ai.huan666.de/api/status"
+          },
+          {
+            "identity": "console:2",
+            "body": "# 支持**签到**！\n站点现已更新至最新版本，请前往**个人中心**进行签到！",
+            "name": "# 支持**签到**！",
+            "publishedAt": "2026-01-02T16:35:05.504Z",
+            "sourceUrl": "https://ai.huan666.de/api/status"
+          },
+          {
+            "identity": "console:1",
+            "body": "# 致歉声明：\n2025年12月28日，因为迁移数据库的时候用户表ID错乱导致与密钥key映射错误❌\n导致部分用户能看到其他用户的密钥key！\n部分用户的key可能已经**泄露**！请及时重置新的！\n若有因此额度被刷的，请找我补！",
+            "name": "# 致歉声明：",
+            "publishedAt": "2025-12-28T12:16:00.000Z",
+            "sourceUrl": "https://ai.huan666.de/api/status"
+          }
+        ]
+      },
+      "observedEcosystems": [
+        "Claude",
+        "DeepSeek",
+        "GLM"
+      ]
+    }
+  ]
+}

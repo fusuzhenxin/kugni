@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, send } from "@/lib/client-api";
+import { copyText } from "@/lib/clipboard.mjs";
 import {
   dateText,
   text,
@@ -17,9 +18,16 @@ import { useAuth } from "./providers";
 import { Empty, ErrorMessage, Icon, Status } from "./ui";
 import { WorkspaceAccess } from "./workspace-login";
 import { WorkspaceSelect } from "./workspace-select";
+import { WorkspaceDatePicker } from "./workspace-date-picker";
 import { AnalyticsInsights } from "./analytics-insights";
 import { WorkspaceSidebar } from "./workspace-sidebar";
 import { OperationsPanel } from "./operations-panel";
+import { ExecutionDetail } from "./execution-detail";
+import { AnnouncementSettings, RewardEditor } from "./content-editors";
+import { AdvertisingWorkspace } from "./advertising-workspace";
+import { TestContentPreview } from "./test-content-preview";
+import { OutputTokenLimit } from "./output-token-limit";
+import { ContentImageUpload } from "./content-image-upload";
 
 type ModalState = {
   mode: "create" | "edit" | "view" | "action" | "bulk";
@@ -34,10 +42,16 @@ const optionLabels: Record<string, Record<string, string>> = {
     member: "网站用户",
   },
   scope: { all: "全部数据", own: "仅本人数据" },
+  resourceKind: {
+    deals: "免费羊毛",
+    giveaways: "免费抽奖",
+    "redeem-codes": "免费兑换码",
+  },
 };
 const optionLabel = (key: string, value: string) =>
   optionLabels[key]?.[value] || value;
 const actionLabels: Record<string, string> = {
+  draw: "开奖",
   create: "新增",
   view: "详情",
   edit: "编辑",
@@ -62,6 +76,7 @@ const actionLabels: Record<string, string> = {
 const dataActions = [
   "view",
   "edit",
+  "draw",
   "delete",
   "approve",
   "reject",
@@ -81,6 +96,7 @@ const dataActions = [
 export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
   const pathname = usePathname(),
     router = useRouter(),
+    searchParams = useSearchParams(),
     { user, loading, logout } = useAuth();
   const loginPath =
     surface === "platform" ? "/admin/login/" : "/publisher/login/";
@@ -102,6 +118,7 @@ export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
     [page, setPage] = useState(1),
     [days, setDays] = useState(7),
     [status, setStatus] = useState(""),
+    [resourceCategory, setResourceCategory] = useState(""),
     [selected, setSelected] = useState<string[]>([]),
     [modal, setModal] = useState<ModalState>(null),
     [values, setValues] = useState<Values>({}),
@@ -112,10 +129,19 @@ export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
     [discard, setDiscard] = useState(false);
   const [operationsRevision, setOperationsRevision] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null),
-    original = useRef("");
+    original = useRef(""),
+    refreshRequest = useRef(0);
   const active = ctx?.modules.find(
     (m) => m.path.replace(/\/$/, "") === pathname.replace(/\/$/, ""),
   );
+  const planFilter =
+    pathname === "/admin/tests/executions/"
+      ? searchParams.get("plan_id") || ""
+      : "";
+  const executionFilter =
+    pathname === "/admin/tests/reports/"
+      ? searchParams.get("execution_id") || ""
+      : "";
   const refreshContext = useCallback(async () => {
     const c = await api<AdminContext>("/admin/context/");
     setContext(c);
@@ -129,42 +155,61 @@ export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
     setSearch("");
     setQuery("");
     setStatus("");
+    setResourceCategory("");
     setSelected([]);
     setRecords(null);
     setAnalytics(null);
     setNavOpen(false);
     setModal(null);
-  }, [pathname]);
+  }, [pathname, planFilter, executionFilter]);
   const refresh = useCallback(async () => {
     if (!active) return;
+    const request = ++refreshRequest.current;
     setBusy(true);
     setError("");
     try {
-      if (active.kind === "operations")
+      if (
+        ["campaigns", "p-campaigns", "orders", "p-orders"].includes(active.key)
+      )
         setOperationsRevision((value) => value + 1);
-      else if (["dashboard", "analytics"].includes(active.kind))
-        setAnalytics(
-          await api<Analytics>(
-            "/admin/analytics/" + active.key + "/?days=" + days,
-          ),
+      else if (active.kind === "operations")
+        setOperationsRevision((value) => value + 1);
+      else if (["dashboard", "analytics"].includes(active.kind)) {
+        const result = await api<Analytics>(
+          "/admin/analytics/" + active.key + "/?days=" + days,
         );
-      else {
+        if (request === refreshRequest.current) setAnalytics(result);
+      } else {
         const params = new URLSearchParams({
           page: String(page),
           page_size: "15",
           q: search,
           status,
+          ...(resourceCategory ? { resource_category: resourceCategory } : {}),
+          ...(planFilter ? { plan_id: planFilter } : {}),
+          ...(executionFilter ? { execution_id: executionFilter } : {}),
         });
-        setRecords(
-          await api<ListResult>("/admin/records/" + active.key + "/?" + params),
+        const result = await api<ListResult>(
+          "/admin/records/" + active.key + "/?" + params,
         );
+        if (request === refreshRequest.current) setRecords(result);
       }
     } catch (e) {
-      setError((e as Error).message);
+      if (request === refreshRequest.current) setError((e as Error).message);
     } finally {
-      setBusy(false);
+      if (request === refreshRequest.current) setBusy(false);
     }
-  }, [active?.key, active?.kind, page, search, days, status]);
+  }, [
+    active?.key,
+    active?.kind,
+    page,
+    search,
+    days,
+    status,
+    resourceCategory,
+    planFilter,
+    executionFilter,
+  ]);
   useEffect(() => {
     refresh();
   }, [refresh]);
@@ -240,6 +285,17 @@ export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
             .map((f) => [f.key, []]),
         );
     if (!record) {
+      if (active?.key === "rewards")
+        Object.assign(next, {
+          cost: 20,
+          stock: 0,
+          stockMode: "限量",
+          dailyLimit: 1,
+          perUserLimit: 1,
+          codesPerRedemption: 1,
+          deliveryMode: "人工发放",
+          status: "停用",
+        });
       for (const f of active?.fields || [])
         if (f.type === "select" && f.options?.length)
           next[f.key] = f.options[0];
@@ -318,10 +374,8 @@ export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
           { values },
         );
         if (modal.action === "share" && result.item.shareUrl) {
-          await navigator.clipboard.writeText(
-            location.origin + result.item.shareUrl,
-          );
-          setToast("分享链接已复制");
+          const copied = await copyText(location.origin + result.item.shareUrl);
+          setToast(copied === "copied" ? "分享链接已复制" : "请手动复制");
         }
       }
       setModal(null);
@@ -350,7 +404,9 @@ export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
       </div>
     );
   const statusOptions =
-    active?.fields.find((f) => f.key === "status")?.options || [];
+    active?.key === "executions"
+      ? ["queued", "running", "completed", "failed", "cancelled"]
+      : active?.fields.find((f) => f.key === "status")?.options || [];
   return (
     <div className="admin-shell">
       {navOpen && (
@@ -362,8 +418,8 @@ export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
       )}
       <WorkspaceSidebar
         key={surface + user.id}
-        modules={ctx.modules}
-        activeKey={active?.key}
+        modules={ctx.modules.filter((m) => !m.navHidden)}
+        activeKey={active?.navParent || active?.key}
         surface={surface}
         userId={user.id}
         search={navSearch}
@@ -446,21 +502,37 @@ export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
                             active.key +
                             "/?q=" +
                             encodeURIComponent(search)) +
-                        "&export=true"
+                        "&export=true" +
+                        (active.kind !== "analytics"
+                          ? "&" +
+                            new URLSearchParams({
+                              status,
+                              ...(planFilter ? { plan_id: planFilter } : {}),
+                              ...(executionFilter
+                                ? { execution_id: executionFilter }
+                                : {}),
+                            })
+                          : "")
                       }
                     >
                       导出数据
                     </a>
                   )}
-                  {active.actions.includes("create") && (
-                    <button
-                      className="button small"
-                      onClick={() => open({ mode: "create" })}
-                    >
-                      <Icon name="plus" size={16} />
-                      新增{active.title.replace(/管理|我的/g, "")}
-                    </button>
-                  )}
+                  {active.actions.includes("create") &&
+                    ![
+                      "campaigns",
+                      "p-campaigns",
+                      "orders",
+                      "p-orders",
+                    ].includes(active.key) && (
+                      <button
+                        className="button small"
+                        onClick={() => open({ mode: "create" })}
+                      >
+                        <Icon name="plus" size={16} />
+                        新增{active.title.replace(/管理|我的/g, "")}
+                      </button>
+                    )}
                   {active.kind === "settings" &&
                     active.actions.includes("edit") &&
                     !!records?.items.length && (
@@ -483,7 +555,56 @@ export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
                 </div>
               </div>
               <ErrorMessage error={error} />
-              {active.kind === "operations" ? (
+              {active.legacy && (
+                <div className="testing-filter-banner">
+                  <span>此页面保留旧资料兼容，已移出常用导航。</span>
+                  <Link
+                    className="text-link"
+                    href={
+                      active.key === "coding-plans"
+                        ? "/admin/models/packages/"
+                        : "/tools/model-fingerprint/"
+                    }
+                  >
+                    {active.key === "coding-plans"
+                      ? "前往模型套餐"
+                      : "前往当前指纹检测"}{" "}
+                    →
+                  </Link>
+                </div>
+              )}
+              {active.key === "probe-accounts" &&
+                ctx.modules.some((m) => m.key === "account-sync-runs") && (
+                  <div className="workspace-section-links">
+                    <Link
+                      className="button secondary small"
+                      href="/admin/tests/account-sync-runs/"
+                    >
+                      <Icon name="refresh" size={15} />
+                      账户同步记录
+                    </Link>
+                  </div>
+                )}
+              {active.key === "site-announcement" ? (
+                records?.items[0] ? (
+                  <AnnouncementSettings
+                    key={records.items[0].id}
+                    record={records.items[0]}
+                    module={active}
+                    onSaved={refresh}
+                  />
+                ) : (
+                  <div className="loading">正在读取公告配置…</div>
+                )
+              ) : ["campaigns", "p-campaigns", "orders", "p-orders"].includes(
+                  active.key,
+                ) ? (
+                <AdvertisingWorkspace
+                  active={active}
+                  ctx={ctx}
+                  revision={operationsRevision}
+                />
+              ) : active.kind === "operations" ? (
                 <OperationsPanel
                   active={active}
                   revision={operationsRevision}
@@ -498,6 +619,46 @@ export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
                 )
               ) : (
                 <>
+                  {active.path.startsWith("/admin/tests/") && (
+                    <nav
+                      className="testing-workspace-tabs"
+                      aria-label="测试中心导航"
+                    >
+                      {ctx.modules
+                        .filter(
+                          (m) =>
+                            m.path.startsWith("/admin/tests/") && !m.navHidden,
+                        )
+                        .map((m) => (
+                          <Link
+                            key={m.key}
+                            href={m.path}
+                            aria-current={
+                              active.key === m.key ? "page" : undefined
+                            }
+                          >
+                            <Icon name={m.icon} size={16} />
+                            {m.title}
+                          </Link>
+                        ))}
+                    </nav>
+                  )}
+                  {(planFilter || executionFilter) && (
+                    <div className="testing-filter-banner">
+                      <span>
+                        <Icon name="clock" size={17} />
+                        {planFilter
+                          ? `计划执行历史 · ${searchParams.get("plan_name") || planFilter}`
+                          : "本次执行的测试报告"}
+                      </span>
+                      <button
+                        className="text-link"
+                        onClick={() => router.push(active.path)}
+                      >
+                        查看全部记录
+                      </button>
+                    </div>
+                  )}
                   <form
                     className="admin-toolbar"
                     onSubmit={(e) => {
@@ -525,7 +686,37 @@ export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
                         label="状态筛选"
                         options={[
                           { value: "", label: "全部状态" },
-                          ...statusOptions.map((s) => ({ value: s, label: s })),
+                          ...statusOptions.map((s) => ({
+                            value: s,
+                            label:
+                              (
+                                {
+                                  queued: "排队中",
+                                  running: "执行中",
+                                  completed: "已完成",
+                                  failed: "失败",
+                                  cancelled: "已取消",
+                                } as Record<string, string>
+                              )[s] || s,
+                          })),
+                        ]}
+                      />
+                    )}
+                    {active.filterCategory && (
+                      <WorkspaceSelect
+                        label="资源分类筛选"
+                        value={resourceCategory}
+                        onChange={(value) => {
+                          setResourceCategory(value);
+                          setPage(1);
+                        }}
+                        options={[
+                          { value: "", label: "全部分类" },
+                          ...(
+                            active.fields.find(
+                              (field) => field.key === "resourceCategory",
+                            )?.options || []
+                          ).map((value) => ({ value, label: value })),
                         ]}
                       />
                     )}
@@ -539,6 +730,7 @@ export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
                         setQuery("");
                         setSearch("");
                         setStatus("");
+                        setResourceCategory("");
                         setPage(1);
                       }}
                     >
@@ -663,8 +855,35 @@ export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
                               ))}
                               <td>
                                 <div className="row-actions">
+                                  {active.key === "plans" &&
+                                    active.actions.includes("view") &&
+                                    ctx.modules.some(
+                                      (m) => m.key === "executions",
+                                    ) && (
+                                      <button
+                                        className="plan-history-action"
+                                        onClick={() =>
+                                          router.push(
+                                            `/admin/tests/executions/?${new URLSearchParams({ plan_id: r.id, plan_name: r.name })}`,
+                                          )
+                                        }
+                                      >
+                                        <Icon name="clock" size={14} />
+                                        历史
+                                      </button>
+                                    )}
                                   {dataActions
                                     .filter((a) => active.actions.includes(a))
+                                    .filter(
+                                      (a) =>
+                                        active.key !== "lottery-rounds" ||
+                                        ((!["draw", "cancel"].includes(a) ||
+                                          r.status === "已发布") &&
+                                          (!["edit"].includes(a) ||
+                                            !["已开奖", "已取消"].includes(
+                                              r.status,
+                                            ))),
+                                    )
                                     .map((a) => (
                                       <button
                                         className={
@@ -682,7 +901,14 @@ export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
                                           })
                                         }
                                       >
-                                        {actionLabels[a] || a}
+                                        {active.key === "lottery-rounds" &&
+                                        a === "draw" &&
+                                        r.mode === "演示活动"
+                                          ? "演示开奖"
+                                          : active.key === "lottery-rounds" &&
+                                              a === "cancel"
+                                            ? "取消并退积分"
+                                            : actionLabels[a] || a}
                                       </button>
                                     ))}
                                   {active.key === "p-campaigns" &&
@@ -754,7 +980,19 @@ export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
         ref={dialog}
         aria-labelledby="workspace-dialog-title"
         className={
-          "admin-dialog " + (modal?.mode === "action" ? "compact" : "")
+          "admin-dialog " +
+          (modal?.mode === "action"
+            ? "compact"
+            : modal?.mode === "view" && active?.key === "executions"
+              ? "execution-drawer"
+              : active?.key === "rewards" &&
+                  ["create", "edit", "view"].includes(modal?.mode || "")
+                ? "content-editor-dialog"
+                : ["candy-questions", "test-prompts"].includes(
+                      active?.key || "",
+                    ) && ["create", "edit", "view"].includes(modal?.mode || "")
+                  ? "test-content-editor-dialog"
+                  : "")
         }
         onCancel={(e) => {
           e.preventDefault();
@@ -765,10 +1003,12 @@ export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
           <h2 id="workspace-dialog-title">
             {discard
               ? "离开前保存一下？"
-              : modal?.mode === "bulk"
-                ? "批量" + actionLabels[modal.action || ""]
-                : (actionLabels[modal?.action || modal?.mode || ""] || "") +
-                  (active?.title || "")}
+              : modal?.mode === "view" && active?.key === "executions"
+                ? `执行详情 · ${modal.record?.name || ""}`
+                : modal?.mode === "bulk"
+                  ? "批量" + actionLabels[modal.action || ""]
+                  : (actionLabels[modal?.action || modal?.mode || ""] || "") +
+                    (active?.title || "").replace(/管理$/, "")}
           </h2>
           <button className="icon-button" aria-label="关闭弹窗" onClick={close}>
             <Icon name="close" />
@@ -780,15 +1020,61 @@ export function AdminApp({ surface }: { surface: "platform" | "publisher" }) {
               有尚未保存的修改。继续编辑，或放弃这些修改后离开。
             </p>
           ) : modal?.mode === "view" && modal.record ? (
-            <Detail record={modal.record} module={active!} ctx={ctx} />
+            active?.key === "executions" ? (
+              <ExecutionDetail
+                initial={modal.record}
+                reportActions={
+                  ctx.modules.find((m) => m.key === "reports")?.actions || []
+                }
+                onChanged={refresh}
+              />
+            ) : active?.key === "rewards" ? (
+              <RewardEditor
+                values={values}
+                setValues={setValues}
+                disabled
+                canImport={false}
+              />
+            ) : (
+              <>
+                <Detail record={modal.record} module={active!} ctx={ctx} />
+                {["candy-questions", "test-prompts"].includes(
+                  active?.key || "",
+                ) && <TestContentPreview values={modal.record} />}
+              </>
+            )
           ) : modal && ["create", "edit"].includes(modal.mode) && active ? (
-            <DynamicForm
-              fields={active.fields}
-              values={values}
-              setValues={setValues}
-              ctx={ctx}
-              setError={setFormError}
-            />
+            active.key === "rewards" ? (
+              <RewardEditor
+                values={values}
+                setValues={setValues}
+                canImport={
+                  !!ctx.modules
+                    .find((m) => m.key === "reward-codes")
+                    ?.actions.includes("create") &&
+                  active.actions.includes("edit")
+                }
+              />
+            ) : (
+              <div
+                className={
+                  ["candy-questions", "test-prompts"].includes(active.key)
+                    ? "test-content-editor"
+                    : undefined
+                }
+              >
+                <DynamicForm
+                  fields={active.fields}
+                  values={values}
+                  setValues={setValues}
+                  ctx={ctx}
+                  setError={setFormError}
+                />
+                {["candy-questions", "test-prompts"].includes(active.key) && (
+                  <TestContentPreview values={values} />
+                )}
+              </div>
+            )
           ) : modal?.mode === "bulk" && modal.action === "edit" && active ? (
             <DynamicForm
               fields={active.fields.filter((f) =>
@@ -988,6 +1274,11 @@ function Detail({
                     sourceUrl: "资料来源",
                     sourceUpdatedAt: "来源更新时间",
                     collectedAt: "采集时间",
+                    resourceImages: "图片采集统计",
+                    resourceCount: "免费资源数量",
+                    imageSourceUrl: "图片原始地址",
+                    imageSyncStatus: "图片采集状态",
+                    imageError: "图片采集异常",
                     lastRun: "最近执行",
                     lastResult: "最近结果",
                     lastCounts: "采集数量",
@@ -1021,8 +1312,31 @@ function Detail({
                   value={referenceValue(v, k, module, ctx)}
                   limit={Infinity}
                 />
+              ) : k === "resourceImages" && v && typeof v === "object" ? (
+                <span>
+                  {Object.entries(v)
+                    .map(
+                      ([key, count]) =>
+                        `${({ withImage: "有图资源", downloaded: "新下载图片", reused: "复用图片", failed: "采集失败资源", notProvided: "来源未提供图片" } as Record<string, string>)[key] || key}：${count}`,
+                    )
+                    .join("；")}
+                </span>
               ) : v && typeof v === "object" ? (
                 <pre>{JSON.stringify(v, null, 2)}</pre>
+              ) : k === "image" &&
+                typeof v === "string" &&
+                v.startsWith("/uploads/") ? (
+                <img
+                  src={v}
+                  alt="品牌图片预览"
+                  width={64}
+                  height={64}
+                  style={{
+                    objectFit: "contain",
+                    background: "#fff",
+                    borderRadius: 8,
+                  }}
+                />
               ) : k === "shareUrl" && v ? (
                 <a
                   className="text-link"
@@ -1095,8 +1409,24 @@ function DynamicForm({
               (field.required && !partial ? "required" : "")
             }
           >
-            <label htmlFor={"field-" + field.key}>{field.label}</label>
-            {type === "textarea" || type === "editor" ? (
+            {type !== "image" && (
+              <label htmlFor={"field-" + field.key}>{field.label}</label>
+            )}
+            {type === "image" ? (
+              <ContentImageUpload
+                label={field.label}
+                value={String(value || "")}
+                onChange={(next) => set(field.key, next)}
+              />
+            ) : type === "token-limit" ? (
+              <OutputTokenLimit
+                id={"field-" + field.key}
+                label={field.label}
+                value={value}
+                inherit={field.inherit}
+                onChange={(next) => set(field.key, next)}
+              />
+            ) : type === "textarea" || type === "editor" ? (
               <textarea
                 id={"field-" + field.key}
                 rows={type === "editor" ? 9 : 3}
@@ -1161,6 +1491,46 @@ function DynamicForm({
                       ]
                     : []),
                 ]}
+              />
+            ) : type === "datetime" ? (
+              <div className="workspace-datetime">
+                <WorkspaceDatePicker
+                  id={"field-" + field.key}
+                  label={field.label + "日期"}
+                  value={String(value || "").slice(0, 10)}
+                  onChange={(date) =>
+                    set(
+                      field.key,
+                      date +
+                        "T" +
+                        (String(value || "").slice(11, 16) || "00:00"),
+                    )
+                  }
+                />
+                <WorkspaceDatePicker
+                  label={field.label + "时刻"}
+                  kind="time"
+                  value={String(value || "").slice(11, 16)}
+                  onChange={(time) =>
+                    set(
+                      field.key,
+                      (String(value || "").slice(0, 10) ||
+                        new Date().toLocaleDateString("sv-SE", {
+                          timeZone: "Asia/Shanghai",
+                        })) +
+                        "T" +
+                        time,
+                    )
+                  }
+                />
+              </div>
+            ) : type === "date" || type === "time" ? (
+              <WorkspaceDatePicker
+                id={"field-" + field.key}
+                label={field.label}
+                kind={type}
+                value={String(value ?? "")}
+                onChange={(next) => set(field.key, next)}
               />
             ) : type === "upload" ? (
               <span className="upload-preview">
@@ -1737,6 +2107,15 @@ function referenceValue(
   module: Module,
   ctx: AdminContext,
 ): unknown {
+  const field = module.fields.find((f) => f.key === key);
+  if (field?.type === "token-limit")
+    return value === 0 || value === "0"
+      ? "无上限"
+      : value == null || value === ""
+        ? field.inherit
+          ? "继承默认"
+          : "未设置"
+        : String(value) + " tokens";
   if (
     module.key === "station-source-accounts" &&
     ["lastLoginAt", "lastUsedAt", "sessionExpiresAt"].includes(key) &&

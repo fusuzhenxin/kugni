@@ -1,5 +1,37 @@
 /* Migrated from points-ui.css; public site only. */
 @scope (.public-site) {
+  .points-delivery-codes {
+    display: grid;
+    gap: 12px;
+    margin: 16px 0;
+  }
+  .points-delivery-code {
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--soft);
+  }
+  .points-delivery-code > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .points-delivery-code code {
+    display: block;
+    margin: 10px 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    font-size: 15px;
+    color: var(--ink);
+    user-select: all;
+  }
+  .points-delivery-instructions {
+    white-space: pre-wrap;
+    line-height: 1.8;
+  }
   /* Points workspace: a compact wallet and a single, filterable task board. */
   .points-page {
     max-width: 1140px;

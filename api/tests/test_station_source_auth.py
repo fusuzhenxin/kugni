@@ -1,5 +1,6 @@
 import copy
 import json
+import socket
 import ssl
 from datetime import timedelta
 from urllib.parse import urlparse
@@ -19,6 +20,17 @@ from app.station_source_auth import ConsoleSession, StationTLSContext, load_auth
 from .conftest import login
 
 BASE = '/api/v1/admin/records/station-source-accounts/'
+
+
+@pytest.fixture(autouse=True)
+def public_example_dns(monkeypatch):
+    """Auth fixtures use MockTransport, so local DNS/proxies must not affect them."""
+    original = socket.getaddrinfo
+    def resolve(host, port, *args, **kwargs):
+        if host in ['example.com', 'example.org']:
+            return [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, '', ('1.1.1.1', port))]
+        return original(host, port, *args, **kwargs)
+    monkeypatch.setattr(socket, 'getaddrinfo', resolve)
 
 
 def account(client, **extra):

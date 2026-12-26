@@ -3,6 +3,8 @@ import logging
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
+from contextlib import contextmanager
+from threading import Event, Thread
 
 from sqlalchemy import select, update
 
@@ -11,8 +13,29 @@ from .db import SessionLocal
 from .models import Credential, Execution, Record, Report, now
 from .security import decrypt
 from .testing import next_run, perform_test, queue_plan, safe_error
+from .probe_limits import DEFAULT_TIMEOUT, PROGRESS_SECONDS
 
 log = logging.getLogger('kugni.worker')
+
+
+@contextmanager
+def job_heartbeat(job_id):
+    """Keep long/silent model calls alive independently of token arrival."""
+    stopped = Event()
+    def pulse():
+        while not stopped.wait(PROGRESS_SECONDS):
+            try:
+                with SessionLocal() as db:
+                    db.execute(update(Execution).where(Execution.id == job_id, Execution.status == 'running').values(heartbeat_at=now()))
+                    db.commit()
+            except Exception:
+                log.warning('Heartbeat update failed for job %s', job_id)
+    thread = Thread(target=pulse, name='probe-heartbeat', daemon=True)
+    thread.start()
+    try: yield
+    finally:
+        stopped.set()
+        thread.join(timeout=2)
 
 
 def scrub(value, secret):
@@ -62,19 +85,43 @@ def process_target(job_id, target):
             base, secret = cfg['baseUrl'], decrypt(cfg['ephemeralSecret'])
         else:
             return [(kind, None, {'success': False, 'error': '凭证不存在、已停用或已过期'}) for kind in target['items']]
+    protocol = target['protocol']
+    selection = None
+    if cfg.get('autoProtocol'):
+        from .protocol_selection import resolve_auto
+        protocol, method = resolve_auto(base, secret, target['model'])
+        selection = {'mode': 'auto', 'method': method, 'protocol': protocol}
+        with SessionLocal() as db:
+            current = db.get(Execution, job_id)
+            if not current or current.status != 'running': return []
+            current.targets = [{**row, 'protocol': protocol} for row in current.targets]
+            current.heartbeat_at = now()
+            db.commit()
     results = []
     for kind in target['items']:
         with SessionLocal() as db:
             job = db.get(Execution, job_id)
             if not job or job.status != 'running': break
-        score, evidence = perform_test(base, secret, target['protocol'], target['model'], kind, int(cfg.get('timeout') or 30), int(cfg.get('retries') or 0), cfg.get('questionCount'))
+        def cancelled():
+            with SessionLocal() as db:
+                current = db.get(Execution, job_id)
+                return not current or current.status != 'running'
+        def progress(value):
+            with SessionLocal() as db:
+                current = db.get(Execution, job_id)
+                if current and current.status == 'running':
+                    previous = current.settings.get('_progress', {}) if 'stream' in value else {}
+                    current.settings = {**current.settings, '_progress': scrub({**previous, **value, 'model': target['model']}, secret)}
+                    current.heartbeat_at = now()
+                    db.commit()
+        args = (base, secret, protocol, target['model'], kind, int(cfg.get('timeout') or DEFAULT_TIMEOUT), int(cfg.get('retries') or 0), cfg.get('questionCount'), progress, cancelled)
+        test_config = cfg.get('_testContent', {}).get(kind)
+        options = {'test_config': test_config} if test_config is not None else {}
+        if cfg.get('unlimitedOutput') and kind == '模型指纹': options['unlimited_output'] = True
+        score, evidence = perform_test(*args, **options)
+        if selection: evidence['protocolSelection'] = selection
         # Remove accidental credential echoes before persisting provider-controlled text.
         evidence = scrub(evidence, secret)
-        if kind == '模型指纹' and evidence.get('success'):
-            from .fingerprint import match_fingerprint
-            with SessionLocal() as db:
-                match = match_fingerprint(db, evidence['samples'], target['protocol'])
-                evidence.update(fingerprint=match, conclusion=match['conclusion'])
         results.append((kind, score, evidence))
     return results
 
@@ -85,18 +132,20 @@ def run_job(job_id):
         if not job or job.status != 'running': return
         targets, concurrency = job.targets, int(job.settings.get('concurrency') or 1)
     try:
-        with ThreadPoolExecutor(max_workers=min(4, concurrency)) as pool:
+        with job_heartbeat(job_id), ThreadPoolExecutor(max_workers=min(4, concurrency)) as pool:
             futures = {pool.submit(process_target, job_id, t): t for t in targets}
             for future in as_completed(futures):
                 target = futures[future]
                 results = future.result()
                 with SessionLocal() as db:
                     job = db.get(Execution, job_id)
-                    if job.status != 'running': continue
+                    if job.status not in ['running', 'cancelled']: continue
                     for kind, score, evidence in results:
-                        automatic = job.settings.get('publishPolicy') == '自动公开'
+                        automatic = job.settings.get('publishPolicy') == '自动公开' and job.status != 'cancelled'
                         station_id = target.get('station')
                         if station_id and not db.get(Record, station_id): station_id = None
+                        matched_key = db.get(Record, target.get('keyId')) if target.get('keyId') else None
+                        evidence = {**evidence, '_executionTarget': {'keyId': target.get('keyId'), 'keyName': matched_key.name if matched_key else '临时 Key', 'model': target['model'], 'protocol': target['protocol']}}
                         db.add(Report(execution_id=job_id, owner_id=job.owner_id, station_id=station_id, model=target['model'], test_type=kind, score=score, evidence=evidence, status='已通过' if automatic else '待审核', visibility='公开可见' if automatic else '内部可见'))
                         job.completed += 1
                     if results and job.settings.get('publishPolicy') == '自动公开': enqueue_invalidation(db, 'reports')
@@ -159,8 +208,12 @@ def tick():
 
 if __name__ == '__main__':
     from threading import Thread
+    from .lottery import run_loop as lottery_loop
+    Thread(target=lottery_loop, name='lottery-draws', daemon=True).start()
     from .localization import run_loop
     Thread(target=run_loop, name='translations', daemon=True).start()
+    from .notifications import run_loop as mail_loop
+    Thread(target=mail_loop, name='member-mail', daemon=True).start()
     logging.basicConfig(level=logging.INFO)
     log.info('KUGNI worker running')
     while True:

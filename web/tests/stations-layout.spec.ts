@@ -50,7 +50,7 @@ for (const path of [
           }
           for (const row of table.querySelectorAll("tbody tr")) {
             const status = row
-              .querySelector(".testing-status")!
+              .querySelector(".station-model-tests")!
               .getBoundingClientRect();
             const stability = row
               .querySelector(".ledger-stability")!

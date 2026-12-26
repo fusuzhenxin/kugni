@@ -1,9 +1,7 @@
 import secrets
-import smtplib
 from datetime import timedelta
-from email.message import EmailMessage
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -21,27 +19,22 @@ class ResetRequest(BaseModel):
 
 
 def deliver_reset(email, token):
-    cfg = settings()
-    msg = EmailMessage()
-    msg['Subject'], msg['From'], msg['To'] = '重置 KUGNI 登录密码', cfg.smtp_from, email
-    msg.set_content('你申请了重置 KUGNI 密码。请在 30 分钟内打开：\n' + cfg.site_url + '/auth/password-reset/?token=' + token + '\n若非本人申请，请忽略此邮件。')
-    with smtplib.SMTP(cfg.smtp_host, cfg.smtp_port, timeout=20) as server:
-        server.starttls()
-        if cfg.smtp_user: server.login(cfg.smtp_user, cfg.smtp_password)
-        server.send_message(msg)
+    from .mailer import send_mail
+    send_mail(email, '重置 KUGNI 登录密码', '你申请了重置 KUGNI 密码。请在 30 分钟内打开：\n' + settings().action_origin + '/auth/password-reset/confirm/?token=' + token + '\n若非本人申请，请忽略此邮件。')
 
 
 @router.post('/password-reset/request/')
-def request_reset(body: ResetRequest, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)):
+def request_reset(body: ResetRequest, request: Request, db: Session = Depends(get_db)):
     origin_guard(request)
     if not settings().smtp_host or not settings().smtp_from: raise HTTPException(503, '邮件服务尚未配置，请联系管理员处理账户恢复')
     rate_limit(db, 'reset:' + (request.client.host if request.client else ''), 5, 3600)
     user = db.scalar(select(User).where(User.email == body.email.lower(), User.enabled.is_(True)))
     if user:
         token = secrets.token_urlsafe(40)
+        deliver_reset(user.email, token)
+        for previous in db.scalars(select(Record).where(Record.module == 'password-reset', Record.owner_id == user.id, Record.status == 'pending')): previous.status = 'used'
         db.add(Record(module='password-reset', name='密码重置', slug=hash_token(token), owner_id=user.id, status='pending', data={'expires': (now() + timedelta(minutes=30)).isoformat()}))
         db.commit()
-        background.add_task(deliver_reset, user.email, token)
     return {'ok': True, 'message': '若邮箱对应有效账户，将收到重置邮件'}
 
 

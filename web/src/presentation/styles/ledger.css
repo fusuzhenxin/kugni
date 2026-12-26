@@ -63,25 +63,25 @@
     background: var(--bg);
   }
   .service-ledger .ledger-col-provider {
-    width: var(--ledger-provider-width, 20%);
+    width: var(--ledger-provider-width, 19%);
   }
   .service-ledger .ledger-col-rate {
-    width: var(--ledger-rate-width, 9%);
+    width: var(--ledger-rate-width, 8%);
   }
   .service-ledger .ledger-col-description {
-    width: var(--ledger-description-width, 19%);
+    width: var(--ledger-description-width, 18%);
   }
   .service-ledger .ledger-col-testing {
-    width: var(--ledger-testing-width, 15%);
+    width: var(--ledger-testing-width, 18%);
   }
   .service-ledger .ledger-col-stability {
-    width: var(--ledger-stability-width, 16%);
+    width: var(--ledger-stability-width, 15%);
   }
   .service-ledger .ledger-col-models {
     width: var(--ledger-models-width, 12%);
   }
   .service-ledger .ledger-col-actions {
-    width: var(--ledger-actions-width, 9%);
+    width: var(--ledger-actions-width, 10%);
   }
   .station-table.service-ledger th {
     width: auto;
@@ -143,6 +143,95 @@
   }
   .service-ledger .table-name:hover {
     color: var(--accent);
+  }
+  [data-directory-entry] {
+    cursor: pointer;
+  }
+  .provider-identity {
+    min-width: 0;
+  }
+  .service-ledger .provider-cell > .site-logo {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  .station-name-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--ink);
+  }
+  .station-external-arrow {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+    transform: translate(-2px, 2px);
+    transition:
+      opacity 150ms ease,
+      transform 150ms ease;
+  }
+  :is(.table-name, .station-name-link):is(:hover, :focus-visible)
+    .station-external-arrow {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  :is(.table-name, .station-name-link):focus-visible,
+  .card-detail-link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  .station-benefit {
+    display: flex !important;
+    align-items: flex-start;
+    gap: 4px;
+    color: var(--text-teal) !important;
+    max-width: 180px;
+  }
+  .station-benefit > svg {
+    width: 14px;
+    height: 14px;
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+  .station-benefit > span {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .card-directory-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .card-detail-link {
+    display: inline-flex;
+    color: var(--accent);
+  }
+  .card-detail-link svg {
+    width: 18px;
+    height: 18px;
+  }
+  @media (hover: none) {
+    .station-external-arrow {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .station-external-arrow {
+      transition: none;
+    }
   }
   .service-ledger .table-name > span:last-child {
     min-width: 0;
@@ -622,7 +711,7 @@
     font-variant-numeric: tabular-nums;
   }
   .connection-caption .availability-stat b {
-    color: #11876c;
+    color: var(--text-teal);
   }
   .catalog-home .connection-intro {
     min-height: 0;

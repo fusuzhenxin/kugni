@@ -5,6 +5,7 @@ import {
 } from "./catalog-detail.mjs";
 import { modelBrandIcon } from "../model-catalog.mjs";
 import { createLocalizer, localePath, hasChinese } from "../localization.mjs";
+import { PAGE_SIZES, paginateItems } from "../pagination.mjs";
 
 const esc = (value) =>
   String(value ?? "").replace(
@@ -186,19 +187,15 @@ export function importedCatalogPage(payload, options = {}) {
   const q = new URLSearchParams(payload.query || "");
   const select = (name, label, options) =>
     `<label><span>${esc(label)}</span><select name="${name}"><option value="">${text("全部", "All")}</option>${options.map(([value, label]) => `<option value="${esc(value)}" ${q.get(name) === String(value) ? "selected" : ""}>${esc(label)}</option>`).join("")}</select></label>`;
-  const paginate = (list, pageSize = 24) => {
-    const pages = Math.max(1, Math.ceil(list.length / pageSize));
-    const requested = Number(q.get("page") || 1);
-    const page = Number.isFinite(requested)
-      ? Math.min(pages, Math.max(1, Math.trunc(requested)))
-      : 1;
+  const paginate = (list, pageSize = PAGE_SIZES.models) => {
+    const { rows, pages, page } = paginateItems(list, q.get("page"), pageSize);
     const href = (value) => {
       const next = new URLSearchParams(q);
       next.set("page", String(value));
       return link(payload.path + "/") + "?" + esc(next.toString());
     };
     const pager = `<nav class="catalog-pagination" aria-label="${text("分页", "Pagination")}"><span>${text("共", "Total")} ${list.length} ${text("条", "items")} · ${page} / ${pages}</span><div>${page > 1 ? `<a href="${href(page - 1)}">← ${text("上一页", "Previous")}</a>` : ""}${page < pages ? `<a href="${href(page + 1)}">${text("下一页", "Next")} →</a>` : ""}</div></nav>`;
-    return { rows: list.slice((page - 1) * pageSize, page * pageSize), pager };
+    return { rows, pager };
   };
   const money = (value, currency = "CNY") =>
     value == null

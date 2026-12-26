@@ -1,0 +1,44 @@
+@scope (.public-site) {
+  :is(.cr-actions, .tool-report-actions) :is(.cr-button, .report-button) {
+    --action-color: var(--accent);
+    color: var(--action-color);
+    background: color-mix(in srgb, var(--action-color) 10%, var(--paper));
+    border-color: color-mix(in srgb, var(--action-color) 17%, var(--paper));
+    border-radius: 10px;
+    font-weight: 600;
+    transition:
+      background 180ms ease,
+      box-shadow 180ms ease,
+      transform 180ms ease;
+  }
+  :is(.cr-actions, .tool-report-actions) [data-report-action="poster"],
+  .tool-report-actions [data-tool-report-action="poster"],
+  :is(.cr-actions, .tool-report-actions) .report-station-action {
+    background: #2558e8;
+    border-color: #2558e8;
+    color: #fff;
+  }
+  :is(.cr-actions, .tool-report-actions) [data-report-action="export"],
+  .tool-report-actions [data-tool-report-action="export"] {
+    --action-color: light-dark(#0f766e, #5eead4);
+  }
+  :is(.cr-actions, .tool-report-actions) a:not(.report-station-action) {
+    --action-color: light-dark(#b45309, #fdba74);
+  }
+  :is(.cr-actions, .tool-report-actions) :is(.cr-button, .report-button):hover {
+    filter: brightness(0.96);
+    box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 12%, transparent);
+    transform: translateY(-1px);
+  }
+  :is(.cr-actions, .tool-report-actions)
+    :is(.cr-button, .report-button):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :is(.cr-actions, .tool-report-actions) :is(.cr-button, .report-button) {
+      transition: none;
+      transform: none;
+    }
+  }
+}

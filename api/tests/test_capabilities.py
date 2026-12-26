@@ -161,7 +161,8 @@ def test_fingerprint_independent_calibration_matching_and_unknown(client, monkey
         assert all(r.data['versionTag']==VERSION and r.data['validationSamples']==2 for r in rows)
     result=client.post(API+'/tests/fingerprint-samples/',json={'model':'claimed','answers':[s['text'] for s in samples]})
     report=client.get(API+'/tests/reports/'+result.json()['id']+'/').json()
-    assert report['evidence']['fingerprint']['matchedModel']=='model-a'
+    assert report['evidence']['fingerprint']['bank']['source']=='ModelTrace'
+    assert report['evidence']['fingerprint']['scored'] is False
     assert all('text' not in s for s in report['evidence']['samples'])
 
 

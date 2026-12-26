@@ -212,7 +212,8 @@ test("streaming metrics and calibrated fingerprint reports render and share", as
   await page.locator('[name="testType"]').selectOption("流式性能");
   await page.locator("#check-form button[type=submit]").click();
   await expect.poll(() => execution.type).toBe("流式性能");
-  await expect(page.locator("#api-key")).toHaveValue("");
+  await expect(page).toHaveURL(/\/executions\/ui-stream-job\//);
+  await expect(page.locator("#api-key")).toHaveCount(0);
   await page.route("**/api/v1/tests/reports/ui-stream/", (route) =>
     route.fulfill({
       json: {
@@ -253,15 +254,27 @@ test("streaming metrics and calibrated fingerprint reports render and share", as
           success: true,
           conclusion: "浏览器布局夹具，不是实际模型结论。",
           fingerprint: {
-            state: "matched",
-            matchedModel: "trusted-fixture",
+            state: "complete",
+            prediction: "trusted-fixture",
+            predictionName: "trusted-fixture",
+            probability: 0.823,
+            usedOutputs: 3,
+            family: "Fixture",
+            familyProbability: 0.95,
+            bank: { models: 19, builtAt: "2026-11-03T00:00:00Z" },
             candidates: [
-              { model: "trusted-fixture", similarity: 82.3, distance: 0.001 },
+              {
+                model: "trusted-fixture",
+                probability: 0.823,
+                family: "Fixture",
+              },
             ],
           },
           samples: [327, 299, 301].map((n) => ({
             count: n,
             expectedCount: n,
+            accepted: true,
+            numbers: [1, 42, 355],
             distribution: [n, 0, 0, 0, 0, 0, 0, 0, 0, 0],
           })),
         },

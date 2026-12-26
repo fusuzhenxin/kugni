@@ -17,6 +17,15 @@ import {
   Gift,
   Globe2,
   Heart,
+  KeyRound,
+  Languages,
+  List,
+  Mail,
+  PackageCheck,
+  RefreshCw,
+  Fingerprint,
+  Ticket,
+  Filter,
   LayoutDashboard,
   LayoutGrid,
   Link2,
@@ -38,6 +47,15 @@ import {
 import type { ReactNode } from "react";
 
 const icons: Record<string, LucideIcon> = {
+  key: KeyRound,
+  languages: Languages,
+  list: List,
+  mail: Mail,
+  package: PackageCheck,
+  refresh: RefreshCw,
+  fingerprint: Fingerprint,
+  ticket: Ticket,
+  filter: Filter,
   activity: Activity,
   arrow: ArrowRight,
   chart: BarChart3,
@@ -118,6 +136,16 @@ export function Badge({
 }
 export function Status({ value }: { value: unknown }) {
   const label = String(value ?? "—");
+  const display =
+    (
+      {
+        queued: "排队中",
+        running: "执行中",
+        completed: "已完成",
+        failed: "失败",
+        cancelled: "已取消",
+      } as Record<string, string>
+    )[label] || label;
   return (
     <Badge
       tone={
@@ -130,7 +158,7 @@ export function Status({ value }: { value: unknown }) {
               : ""
       }
     >
-      {label}
+      {display}
     </Badge>
   );
 }

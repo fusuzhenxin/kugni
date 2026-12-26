@@ -1,3 +1,4 @@
+import { sitemapXML } from "./helpers/sitemap";
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 const detail = "/coding-plans/anthropic-claude/product-subscription/";
@@ -107,7 +108,7 @@ test("SSR content, responsive themes and sitemap", async ({
       }
     }
   }
-  const xml = await (await page.request.get("/sitemap.xml")).text();
+  const xml = await sitemapXML(page.request);
   expect(xml).toContain("https://www.kugni.com" + detail);
   expect(xml).toContain("https://www.kugni.com/models/glm-5-4/");
   expect(xml).toContain("https://www.kugni.com/en" + detail);

@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     translation_proxy_url: str = ''
     station_source_proxy_url: str = ''
     station_source_dns_url: str = ''
+    deployment_import: str = ''
+
+    @property
+    def action_origin(self) -> str:
+        # Preview emails must work before DNS exists, independently of SEO URLs.
+        return (self.browser_origin if self.environment == 'preview' else self.site_url).rstrip('/')
 
 
 @lru_cache

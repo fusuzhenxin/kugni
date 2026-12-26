@@ -4,6 +4,7 @@ import type { Analytics } from "@/lib/types";
 export function AnalyticsInsights({ data }: { data: Analytics }) {
   return (
     <div className="analytics-insights">
+      {data.acquisition && <section className="admin-card"><div className="admin-card-header"><div><h2>推广渠道效果</h2><p>按会话首次来源归因；UTM 标签优先。检测数为发生对应事件的会话数。</p></div></div><div className="table-scroll"><table><thead><tr><th>来源 / 媒介</th><th>推广活动</th><th>访问会话</th><th>访客</th><th>开始检测</th><th>完成检测</th><th>完成率</th><th>官网跳转</th></tr></thead><tbody>{data.acquisition.map((r,i)=><tr key={i}><td>{r.source}<small>{r.medium || '—'}</small></td><td>{r.campaign || '—'}</td><td>{r.sessions}</td><td>{r.visitors}</td><td>{r.testStarts}</td><td>{r.testCompletes}</td><td>{r.completionRate==null?'—':r.completionRate+'%'}</td><td>{r.outbound}</td></tr>)}</tbody></table></div></section>}
       <div className="admin-stats">
         <article className="stat-card">
           <span>当前在线访客</span>

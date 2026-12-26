@@ -1,8 +1,7 @@
+import { sourceDate } from "./station-source-ui.mjs";
+import { rewardCard } from "../reward-card.mjs";
 // Approved prototype presentation. API actions live in public-controller.tsx.
 export default function create(window) {
-  const document = window.document;
-  const matchMedia = window.matchMedia;
-  const location = window.location;
   let ctx,
     tab = window.view.pointsTab || "tasks",
     recordFilter = window.view.recordFilter || "all",
@@ -14,17 +13,6 @@ export default function create(window) {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
-    }).format(new Date());
-
-  const stamp = () =>
-    new Intl.DateTimeFormat("sv-SE", {
-      timeZone: "Asia/Shanghai",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
     }).format(new Date());
 
   const paths = {
@@ -51,18 +39,6 @@ export default function create(window) {
   const esc = (value) => ctx.esc(value),
     n = (value) => Number(value).toLocaleString("zh-CN");
 
-  const walletKey = (c) =>
-    "member.points." +
-    encodeURIComponent(
-      String(c.state.user?.id || c.state.user?.email || "guest"),
-    );
-
-  const validWallet = (d) =>
-    d &&
-    Array.isArray(d.records) &&
-    Number.isFinite(d.balance) &&
-    d.balance >= 0;
-
   function data() {
     return (
       window.member.points || {
@@ -80,131 +56,37 @@ export default function create(window) {
     ctx = c;
   }
 
-  const tasks = [
-    {
-      id: "checkin",
-      group: "daily",
-      title: "每日签到",
-      description: "每天签到一次，积攒一点新发现",
-      points: 5,
-      icon: "calendar",
-      daily: true,
-      ready: () => true,
-    },
-    {
-      id: "daily-check",
-      group: "daily",
-      title: "每日检测",
-      description: "完成一次基础检测，再回来领取积分",
-      points: 3,
-      icon: "monitor",
-      daily: true,
-      href: "#/check",
-      ready: (d) => d.proof.checkDay === day(),
-    },
-    {
-      id: "browse-benefits",
-      group: "daily",
-      title: "浏览福利",
-      description: "看看福利广场有哪些新用户礼遇",
-      points: 2,
-      icon: "gift",
-      daily: true,
-      href: "#/benefits",
-      ready: (d) => d.proof.benefitsDay === day(),
-    },
-    {
-      id: "review",
-      group: "advanced",
-      title: "发表点评",
-      description: "分享真实使用感受，审核通过后奖励",
-      points: 8,
-      icon: "chat",
-      href: "#/sites",
-      verified: true,
-    },
-    {
-      id: "invite",
-      group: "advanced",
-      title: "邀请好友",
-      description: "好友通过专属链接注册，核验后奖励",
-      points: 50,
-      icon: "link",
-      href: "#/account/invite",
-      verified: true,
-    },
-    {
-      id: "contribute",
-      group: "advanced",
-      title: "贡献站点",
-      description: "提交完整站点资料，收录通过后奖励",
-      points: 20,
-      icon: "document",
-      href: "#/submit",
-      verified: true,
-    },
-    {
-      id: "community",
-      group: "basic",
-      title: "加入官方社群",
-      description: "关注官方社群，第一时间了解活动",
-      points: 5,
-      icon: "user",
-      coming: true,
-    },
-    {
-      id: "profile",
-      group: "basic",
-      title: "完善资料",
-      description: "设置你的昵称与头像，让大家认识你",
-      points: 5,
-      icon: "user",
-      href: "#/account/settings",
-      ready: () =>
-        Boolean(ctx.state.user?.name?.trim() && ctx.state.user?.avatar),
-    },
-    {
-      id: "first-check",
-      group: "basic",
-      title: "完成首次检测",
-      description: "完成第一次基础检测，开启探索",
-      points: 5,
-      icon: "monitor",
-      href: "#/check",
-      ready: (d) => Boolean(d.proof.firstCheck),
-    },
-    {
-      id: "first-saved",
-      group: "basic",
-      title: "首次收藏",
-      description: "收藏一家感兴趣的服务商，方便下次找到",
-      points: 3,
-      icon: "saved",
-      href: "#/sites",
-      ready: () => ctx.state.saved.length > 0,
-    },
-  ];
+  const taskIcons = {
+    checkin: "calendar",
+    "daily-check": "monitor",
+    "browse-benefits": "gift",
+    review: "chat",
+    invite: "link",
+    contribute: "document",
+    profile: "user",
+    "first-check": "monitor",
+    "first-saved": "saved",
+  };
+  const tasks = (window.member.points?.tasks || window.pointRules || []).map(
+    (t) => ({
+      ...t,
+      title: t.name,
+      icon: taskIcons[t.id] || "coin",
+      daily: t.group === "daily",
+      href: t.href || "#/account/points",
+    }),
+  );
 
   const rewards =
-    window.member.points?.rewards
+    (window.member.points?.rewards || window.rewards || [])
       ?.filter((r) => r.status === "启用")
       .map((r) => ({
         ...r,
         title: r.name,
-        brand: r.brand || "GPT",
+        brand: r.brand || "",
         description: r.description || "",
         unit: "积分权益",
       })) || [];
-
-  const taskKey = (t) =>
-    t.id === "checkin"
-      ? "sign-" + day()
-      : "task-" + t.id + (t.daily ? "-" + day() : "");
-
-  const claimed = (t, d) =>
-    t.id === "checkin"
-      ? d.lastCheckin === day()
-      : d.records.some((r) => r.id === taskKey(t));
 
   function taskStatus(t, d) {
     return (
@@ -243,39 +125,58 @@ export default function create(window) {
     return `<div class="points-board-heading"><h2>赚取积分 <span>从小小的参与开始</span></h2><div class="points-task-filters" role="group" aria-label="任务类型">${filters.map(([id, label]) => `<button type="button" data-points-task-filter="${id}" aria-pressed="${taskFilter === id}">${label}<span>${tasks.filter((t) => id === "all" || t.group === id).length}</span></button>`).join("")}</div></div><div class="points-task-table"><div class="points-task-table-head" aria-hidden="true"><span>任务</span><span>类型</span><span>奖励</span><span>操作</span></div><div class="points-task-list">${rows.map((t) => taskRow(t, d)).join("")}</div></div><p class="points-reset-note">${icon("clock")}日常任务每天 00:00 更新 · 进阶任务核验后发放奖励</p>`;
   }
 
-  const redemptionKey = (r) => "redeem-" + r.id + "-" + day();
-
   function exchangePanel(d) {
     return `<header class="points-panel-heading"><div><h2>把积分，换成新的体验。</h2><p>选择一份权益，查看兑换条件与所需积分。</p></div><span>限兑次数与库存以各权益配置为准</span></header><div class="points-reward-grid">${rewards
       .map((r) => {
+        const previous = (window.member.points?.redemptions || []).filter(
+          (x) => x.rewardId === r.id && x.status !== "已取消",
+        );
         const used =
-            (window.member.points?.redemptions || []).filter(
-              (x) => x.rewardId === r.id && x.day === day(),
-            ).length >= Number(r.dailyLimit || 1),
-          afford = d.balance >= r.cost && Number(r.stock) > 0;
-        return `<article class="points-reward-card"><div class="points-reward-mark">${ctx.brandIcon(r.brand)}</div><span class="points-reward-type">${r.unit}</span><h3>${r.title}</h3><p>${r.description}</p><div class="points-reward-footer"><strong>${icon("coin")}${r.cost}<small>积分</small></strong><button type="button" class="points-task-button" data-points-redeem="${r.id}" ${ctx.state.user && (!afford || used) ? "disabled" : ""}>${!ctx.state.user ? "登录兑换" : used ? "今日已兑换" : afford ? "立即兑换" : "积分不足"}</button></div></article>`;
+            previous.filter((x) => x.day === day()).length >=
+              Number(r.dailyLimit || 1) ||
+            (Number(r.perUserLimit) > 0 &&
+              previous.length >= Number(r.perUserLimit)),
+          afford = d.balance >= r.cost,
+          available = r.available ?? Number(r.stock) > 0;
+        return rewardCard(r, {
+          disabled: !!ctx.state.user && (!afford || !available || used),
+          label: !ctx.state.user
+            ? "登录兑换"
+            : used
+              ? "已达限兑次数"
+              : r.expired
+                ? "已结束"
+                : !available
+                  ? "暂时售罄"
+                  : afford
+                    ? "立即兑换"
+                    : "积分不足",
+        });
       })
       .join(
         "",
-      )}</div>${(window.member.points?.redemptions || []).length ? `<section class="points-recent"><header><h2>我的兑换权益</h2></header>${window.member.points.redemptions.map((r) => `<details class="points-delivery"><summary><strong>${esc(r.name)}</strong><span>${esc(r.status)}</span></summary><p>${esc(r.fulfillment || "平台处理中，发放后会在这里显示权益。")}</p>${r.expires ? `<small>有效期至 ${esc(r.expires)}</small>` : ""}</details>`).join("")}</section>` : ""}<p class="points-preview-note">${icon("info")}自动发码权益兑换成功即可查看；人工发放权益按平台处理进度交付。</p>${
-      d.records.some((r) => r.kind === "redeem")
-        ? `<section class="points-recent"><header><h2>我的兑换</h2><button type="button" data-points-records>查看全部明细 ${icon("arrow")}</button></header>${d.records
-            .filter((r) => r.kind === "redeem")
-            .slice(-3)
-            .reverse()
-            .map(
-              (r) =>
-                `<article><span class="points-record-icon">${icon("gift")}</span><div><strong>${esc(r.title)}</strong><p>${esc(r.date)}</p></div><span class="points-task-state is-done">已兑换</span></article>`,
-            )
-            .join("")}</section>`
-        : ""
-    }`;
+      )}</div>${(window.member.points?.redemptions || []).length ? `<section class="points-recent"><header><h2>我的兑换权益</h2></header>${window.member.points.redemptions.map(delivery).join("")}</section>` : ""}`;
+  }
+
+  function delivery(r) {
+    const codes = r.codes || [];
+    let url = "";
+    if (
+      typeof r.redemptionUrl === "string" &&
+      !/[\\\s]/.test(r.redemptionUrl)
+    ) {
+      if (
+        /^\/(?!\/)/.test(r.redemptionUrl) ||
+        /^https?:\/\//.test(r.redemptionUrl)
+      )
+        url = r.redemptionUrl;
+    }
+    return `<details class="points-delivery"><summary><strong>${esc(r.name)}</strong><span>${esc(r.status)}</span></summary>${codes.length ? `<div class="points-delivery-codes">${codes.map((item, index) => `<div class="points-delivery-code"><div><span>兑换码 ${index + 1}</span><button type="button" class="member-button member-secondary" data-member-action="copy-reward-code" data-redemption-id="${esc(r.id)}" data-code-index="${index}">复制</button></div><code translate="no">${esc(item.value)}</code>${item.expires ? `<small>有效期至 ${esc(item.expires)}</small>` : ""}</div>`).join("")}${codes.length > 1 ? `<button type="button" class="member-button member-secondary" data-member-action="copy-reward-code" data-redemption-id="${esc(r.id)}" data-code-index="all">复制全部兑换码</button>` : ""}</div>` : `<p>${esc(r.fulfillment || "平台处理中，发放后会在这里显示权益。")}</p>`}${r.instructions ? `<p class="points-delivery-instructions">${esc(r.instructions)}</p>` : ""}${url ? `<a class="member-button member-secondary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">前往使用 ↗</a>` : ""}${!codes.length && r.expires ? `<small>有效期至 ${esc(r.expires)}</small>` : ""}</details>`;
   }
 
   function recordsPanel(d) {
     const rows = d.records
       .slice()
-      .reverse()
       .filter(
         (r) =>
           recordFilter === "all" ||
@@ -292,16 +193,20 @@ export default function create(window) {
       )
       .join(
         "",
-      )}</div><span>${rows.length} 条记录</span></div><div class="points-record-list">${rows.length ? rows.map((r) => `<article><span class="points-record-icon ${r.amount < 0 ? "is-spent" : ""}">${icon(r.amount < 0 ? "gift" : "coin")}</span><div><strong>${esc(r.title)}</strong><p>${esc(r.detail)}</p><time datetime="${esc(String(r.date).replace(" ", "T"))}">${esc(r.date)}</time></div><b class="${r.amount < 0 ? "is-spent" : ""}">${r.amount > 0 ? "+" : ""}${n(r.amount)}</b><time>${esc(r.date)}</time></article>`).join("") : '<div class="points-empty">' + icon("document") + "<h3>还没有这类积分记录</h3><p>完成任务或兑换权益后，记录会显示在这里。</p></div>"}</div>`;
+      )}</div><span>${rows.length} 条记录</span></div><div class="points-record-list">${rows.length ? rows.map((r) => `<article><span class="points-record-icon ${r.amount < 0 ? "is-spent" : ""}">${icon(r.amount < 0 ? "gift" : "coin")}</span><div><strong>${esc(r.title)}</strong><p>${esc(r.detail)}</p><time datetime="${esc(String(r.date).replace(" ", "T"))}">${esc(sourceDate(r.date))}</time></div><b class="${r.amount < 0 ? "is-spent" : ""}">${r.amount > 0 ? "+" : ""}${n(r.amount)}</b><time>${esc(sourceDate(r.date))}</time></article>`).join("") : '<div class="points-empty">' + icon("document") + "<h3>还没有这类积分记录</h3><p>完成任务或兑换权益后，记录会显示在这里。</p></div>"}</div>`;
   }
 
   function overview(d, logged) {
     const daily = tasks.filter((t) => t.daily),
-      completed = logged ? daily.filter((t) => claimed(t, d)).length : 0,
+      completed = logged
+        ? (d.summary?.dailyCompleted ??
+          daily.filter((t) => taskStatus(t, d) === "done").length)
+        : 0,
       earned = logged
-        ? d.records
-            .filter((r) => r.amount > 0 && r.date?.startsWith(day()))
-            .reduce((sum, r) => sum + r.amount, 0)
+        ? (d.summary?.todayEarned ??
+          d.records
+            .filter((r) => r.amount > 0 && sourceDate(r.date).startsWith(day()))
+            .reduce((sum, r) => sum + r.amount, 0))
         : 0;
     return `<section class="points-summary" aria-label="积分概览"><div class="points-wallet"><span class="points-wallet-mark">${icon("coin")}</span><div><span class="points-summary-label">可用积分</span><div class="points-wallet-value"><strong data-points-balance>${logged ? n(d.balance) : "—"}</strong><small>积分</small></div></div></div><div class="points-today"><div class="points-today-heading"><span class="points-summary-label">今日任务</span><strong class="points-progress">${completed}<small> / ${daily.length}</small></strong></div><div class="points-progress-track" role="progressbar" aria-label="今日任务完成进度" aria-valuemin="0" aria-valuemax="${daily.length}" aria-valuenow="${completed}">${daily.map((_, i) => `<span class="${i < completed ? "is-complete" : ""}"></span>`).join("")}</div><span class="points-today-earned">今日获得 <b>+${n(earned)}</b> 积分</span></div><button type="button" class="points-exchange-link" data-points-tab="exchange"><span class="points-exchange-icon">${icon("gift")}</span><span><strong>发现积分好礼</strong><small>20 积分起，兑换更多体验</small></span>${icon("arrow")}</button></section>`;
   }
@@ -324,22 +229,6 @@ export default function create(window) {
       )}</div><span>探索 · 参与 · 收获</span></div><section id="points-panel" class="points-panel" role="tabpanel" aria-labelledby="points-tab-${tab}">${!logged ? `<div class="points-guest">${icon("user")}<span>登录后领取任务积分，查看你的兑换与明细。</span><a href="#/login">去登录 ${icon("arrow")}</a></div>` : ""}${tab === "tasks" ? taskPanel(d) : tab === "exchange" ? exchangePanel(d) : logged ? recordsPanel(d) : '<div class="points-empty"><h3>登录后查看积分记录</h3><p>你的每一笔获得与消耗，都会记录在这里。</p></div>'}</section><p class="points-local-note">${icon("info")}任务与积分以账户记录为准。自动发码权益在兑换成功后即可查看；人工发放权益可查看后台处理进度。</p></div>`;
   }
 
-  function needLogin() {
-    if (ctx.state.user) return false;
-    window.KUGNI_ROUTER.hash = "/login";
-    ctx.toast("登录后再参与积分任务与兑换");
-    return true;
-  }
-
-  function showTab(value, focus = false) {
-    if (!["tasks", "exchange", "records"].includes(value)) return;
-    tab = value;
-    ctx.render();
-    if (focus)
-      document
-        .getElementById("points-tab-" + value)
-        ?.focus({ preventScroll: true });
-  }
   window.KUGNI_POINTS = { page, data, bind };
   return window.KUGNI_POINTS;
 }

@@ -19,9 +19,10 @@ def expiry(cfg):
 def notice_rows(remote, cfg):
     from .station_sources import plain
     sub = cfg['sourceAdapter'] == 'Sub2API'
-    path = '/api/v1/announcements' if sub else '/api/user/announcements/timeline'
+    openox = cfg['sourceAdapter'] == 'OpenOx'
+    path = '/api/v1/announcements' if sub else '/api/announcements' if openox else '/api/user/announcements/timeline'
     data = remote.get(path)
-    items = data if sub else data.get('items') if isinstance(data, dict) else None
+    items = data if sub or openox and isinstance(data, list) else data.get('items') if isinstance(data, dict) else None
     if not isinstance(items, list) or len(items) > 500: raise ValueError('登录公告列表格式无效或数量超过上限')
     output = []
     for item in items:

@@ -4,7 +4,7 @@ from datetime import timedelta, timezone
 from .models import now
 
 STATES = {'operational': '正常', 'healthy': '正常', 'error': '异常', 'critical': '异常',
-          'warning': '性能下降', 'degraded': '性能下降', 'pending': '等待中', 'unknown': '未知'}
+          'warning': '性能下降', 'degraded': '性能下降', 'pending': '等待中', 'unknown': '未知', 'maintenance': '维护中'}
 
 
 def observation(at, status, **values):

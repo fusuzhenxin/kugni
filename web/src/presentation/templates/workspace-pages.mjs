@@ -1,4 +1,6 @@
+import { stationComparison } from "./station-comparison.mjs";
 import { modelBrand, renderModelField } from "../model-catalog.mjs";
+import { getToolContent } from "../tool-content.mjs";
 // Approved prototype presentation. API actions live in public-controller.tsx.
 export default function create(window) {
   const document = window.document;
@@ -53,6 +55,9 @@ export default function create(window) {
     `<div class="wk-empty">${c.icon("search")}<h2>${title}</h2><p>${desc}</p><div class="wk-actions">${links}</div></div>`;
 
   const brandOf = (model) => modelBrand(model)?.key;
+  const resultHref = (record) =>
+    record.resultHref ||
+    "/tools/api-check/executions/" + encodeURIComponent(record.id) + "/";
 
   function hostOf(endpoint) {
     try {
@@ -73,31 +78,32 @@ export default function create(window) {
         c,
         "CONNECTION LAB",
         "中转站检测",
-        "从连接到响应，逐项查看接口的兼容表现。",
-        `<a class="wk-button" href="#/check/history">${glyph.history} 检测历史${c.history.length ? ` <span>${c.history.length}</span>` : ""}</a><a class="wk-button wk-quiet" href="#/check/result/demo">查看报告示例 ${c.icon("arrow")}</a>`,
+        c.esc(getToolContent("/tools/api-check", window.locale).intro),
+        `<a class="wk-button" href="#/check/history">${glyph.history} 检测历史${c.history.length ? ` <span>${c.history.length}</span>` : ""}</a>`,
       ) +
         `<div class="wk-demo-note">${c.icon("info")}<span><strong>本地演示</strong> · 不发送 API 请求，不验证真实接口；请使用示例密钥体验流程。</span></div>
- <div class="wk-lab-grid"><form id="check-form" class="wk-check-form" autocomplete="off"><div class="wk-section-title"><h2>${c.icon("sliders")} 配置检测</h2><span>OpenAI 兼容协议</span></div>
+ <div class="wk-lab-grid"><form id="check-form" class="wk-check-form" autocomplete="off"><div class="wk-section-title"><h2>${c.icon("sliders")} 配置检测</h2><span>根据所选模型自动匹配接口</span></div>
  ${selected ? `<p class="wk-selected-site">${c.logo(selected)} 正在查看 ${c.esc(selected.name)}，请自行核对实际接口地址。</p>` : ""}
  <label class="wk-field"><span>API 接口地址 <em>必填</em></span><input type="url" name="endpoint" value="${c.esc(endpoint)}" placeholder="https://api.example.com/v1" required maxlength="2048"><small>填写 Base URL，通常以 /v1 结尾。</small></label>
  <label class="wk-field"><span>示例 API Key <em>必填</em><button class="wk-inline" type="button" data-action="demo-key">填入示例密钥</button></span><span class="wk-key-input">${c.icon("key")}<input name="key" id="api-key" type="password" placeholder="sk-demo-kugni" autocomplete="off" required maxlength="512"><button type="button" data-action="show-key" aria-label="显示密钥">显示</button></span><small>仅在提交瞬间读取，提交后立即清空，不保存密钥。</small></label>
  <label class="wk-field"><span>检测模型 <em>必填</em></span>${renderModelField(window.modelChoices, { id: "check-model", value: model, label: "检测模型" })}<small>可选择常用名称，也可直接输入具体模型 ID。</small></label>
  <label class="wk-scenario"><input type="checkbox" name="scenario"><span><strong>模拟连接失败</strong><small>查看 失败 鉴权异常的报告样式</small></span></label>
- <label class="wk-field"><span>检测项目</span><select name="testType"><option value="基础可用性">基础可用性</option><option value="延迟与成功率">延迟与成功率</option><option value="流式性能">流式性能 · 首字响应与输出速度</option></select></label><div class="wk-run"><span>${c.icon("shield")} 不保存密钥</span><button class="wk-button wk-primary" type="submit">开始模拟检测 ${c.icon("arrow")}</button></div><div id="check-output" aria-live="polite" role="status"></div></form>
- <aside class="wk-lab-aside"><div class="wk-section-title"><h2>这次会检查什么</h2><span>12 项</span></div>
+ <label class="wk-field"><span>检测项目</span><select name="testType"><option value="中转站检测">完整中转站检测 · 14项</option><option value="基础可用性">仅检查连通性 · 1次请求</option><option value="延迟与成功率">延迟与成功率</option><option value="流式性能">流式性能 · 首字响应与输出速度</option><option value="鹈鹕测试">鹈鹕测试 · SVG 动画与校验码</option></select></label><div class="wk-run"><span>${c.icon("shield")} 不保存密钥</span><button class="wk-button wk-primary" type="submit">开始模拟检测 ${c.icon("arrow")}</button></div><div id="check-output" aria-live="polite" role="status"></div></form>
+ <aside class="wk-lab-aside"><div class="wk-section-title"><h2>完整检测包含哪些项目</h2><span>14 项</span></div>
  ${[
    ["globe", "连接与协议", "协议识别、响应结构、模型回显", "01 — 03"],
    ["activity", "响应与一致性", "模型一致性、流式响应、输出控制", "04 — 06"],
    ["brain", "上下文与指令", "上下文记忆、系统指令、工具调用", "07 — 09"],
-   ["database", "格式与错误处理", "JSON 格式、用量统计、错误处理", "10 — 12"],
+   ["database", "输入与计量", "多模态、推理参数、用量审计", "10 — 12"],
+   ["shield", "重放与长文", "缓存与重放、长上下文真实性", "13 — 14"],
  ]
    .map(
      ([i, t, d, n]) =>
        `<div class="wk-check-group">${c.icon(i)}<div><small>${n}</small><h3>${t}</h3><p>${d}</p></div></div>`,
    )
    .join("")}
- <div class="wk-preview-link"><div><strong>先看看检测报告</strong><p>评分、异常原因和响应证据集中展示。</p></div><a href="#/check/result/demo" aria-label="打开检测报告示例">${c.icon("arrow")}</a></div>
- ${recent ? `<a class="wk-recent-report" href="#/check/result/${c.esc(recent.id)}">${glyph.history}<span>最近一次 · ${c.esc(hostOf(recent.endpoint))}<small>${recent.failed ? "连接失败" : recent.score + " 分 · 1 项未通过"}</small></span>${glyph.chevron}</a>` : ""}</aside></div>
+ <p class="wk-form-note">不支持的项目单独标记；长文检测使用约4700字样本，不能据此宣称百万级上下文。</p>
+ ${recent ? `<a class="wk-recent-report" href="${c.esc(resultHref(recent))}">${glyph.history}<span>最近一次 · ${c.esc(recent.model)}<small>${c.esc(recent.statusText || "检测记录")}${recent.score == null ? "" : " · " + c.esc(recent.score) + " 分"}</small></span>${glyph.chevron}</a>` : ""}</aside></div>
  <div class="wk-process"><span><b>01</b> 填写接口信息</span>${c.icon("arrow")}<span><b>02</b> 运行本地模拟</span>${c.icon("arrow")}<span><b>03</b> 查看独立报告</span></div>`,
     );
   }
@@ -116,7 +122,7 @@ export default function create(window) {
     return (
       `<div class="wk-result-count" aria-live="polite">显示 <strong>${records.length}</strong> 条记录 <span>账户记录 · 最近 100 次</span></div>` +
       (records.length
-        ? `<div class="wk-history-list">${records.map((r) => `<article class="wk-history-row"><div class="wk-history-identity"><span class="wk-history-symbol ${r.failed ? "is-failed" : ""}">${r.failed ? glyph.alert : c.icon("shield")}</span><div><a class="wk-record-title" href="/tools/history/?execution=${c.esc(r.id)}">${c.esc(hostOf(r.endpoint))}</a><span class="wk-record-path" title="${c.esc(r.endpoint)}">${c.esc(r.endpoint)}</span><span class="wk-record-meta">${c.brandIcon(brandOf(r.model))}${c.esc(r.model)}<time>${c.esc(r.time)} UTC+8</time></span></div></div><div class="wk-history-outcome ${r.failed ? "is-failed" : ""}"><strong>${r.failed ? "失败" : (r.score == null ? "—" : r.score) + "<small> / 100</small>"}</strong><span>${r.failed ? "连接失败 · 未评分" : "本次执行记录"}</span></div><div class="wk-history-timing"><span>首响 <strong>${c.esc(r.first)}</strong></span><span>${r.failed ? "未运行能力检查" : "详情以实际报告为准"}</span></div><div class="wk-record-actions"><a class="wk-link" href="/tools/history/?execution=${c.esc(r.id)}">查看报告 ${c.icon("arrow")}</a><a href="#/check?endpoint=${encodeURIComponent(r.endpoint)}&model=${encodeURIComponent(r.model)}">重新检测</a></div></article>`).join("")}</div>`
+        ? `<div class="wk-history-list">${records.map((r) => `<article class="wk-history-row"><div class="wk-history-identity"><span class="wk-history-symbol ${r.failed ? "is-failed" : ""}">${r.failed ? glyph.alert : c.icon("shield")}</span><div><a class="wk-record-title" href="${c.esc(resultHref(r))}">${c.esc(hostOf(r.endpoint))}</a><span class="wk-record-path" title="${c.esc(r.endpoint)}">${c.esc(r.endpoint)}</span><span class="wk-record-meta">${c.brandIcon(brandOf(r.model))}${c.esc(r.model)}<time>${c.esc(r.time)} UTC+8</time></span></div></div><div class="wk-history-outcome ${r.failed ? "is-failed" : ""}"><strong>${r.score == null ? c.esc(r.statusText || "未评分") : c.esc(r.score) + "<small> / 100</small>"}</strong><span>${r.score == null ? "本次执行记录" : c.esc(r.statusText || "已完成")}</span></div><div class="wk-history-timing"><span>首响 <strong>${c.esc(r.first)}</strong></span><span>${r.active ? "检测仍在执行" : "详情以实际报告为准"}</span></div><div class="wk-record-actions"><a class="wk-link" href="${c.esc(resultHref(r))}">${r.active ? "查看进度" : "查看报告"} ${c.icon("arrow")}</a><a href="${c.esc(r.retryHref || "/tools/api-check/")}">重新检测</a></div></article>`).join("")}</div>`
         : empty(
             c,
             ui.historyQuery || ui.historyFilter !== "all"
@@ -249,109 +255,6 @@ export default function create(window) {
     );
   }
 
-  function comparisonRows(c) {
-    const plain = (v) =>
-      !v
-        ? "未公开"
-        : String(v)
-            .replace(/^[—–-]\s*/, "")
-            .trim() || "未公开";
-    return [
-      {
-        title: "连接与表现",
-        rows: [
-          {
-            label: "来源可用率",
-            key: (s) => s.uptime,
-            view: (s) =>
-              Number.isFinite(s.uptime)
-                ? `<strong class="wk-green">${s.uptime.toFixed(2)}<small>%</small></strong>`
-                : "未收录",
-          },
-          {
-            label: "来源平均延迟",
-            key: (s) => s.latency,
-            view: (s) => c.fmtLatency(s),
-          },
-          {
-            label: "中转 / 降智检测",
-            key: () => null,
-            view: () => '<span class="wk-dim">待检测 / 待检测</span>',
-          },
-          {
-            label: "掺水率",
-            key: (s) => c.dilutionLabel(s),
-            view: (s) => c.dilutionLabel(s),
-          },
-        ],
-      },
-      {
-        title: "模型与计费",
-        rows: [
-          {
-            label: "来源模型数量",
-            key: (s) => s.modelCount,
-            view: (s) =>
-              `<strong>${count(s.modelCount)}</strong> <span class="wk-dim">个</span>`,
-          },
-          {
-            label: "模型生态",
-            key: (s) => s.models.slice().sort().join("|"),
-            view: (s) =>
-              `<div class="wk-compare-brands">${s.models.map((b) => `<span>${c.brandIcon(b)} ${c.esc(b)}</span>`).join("")}</div>`,
-          },
-          {
-            label: "公开分组最低倍率",
-            help: "不同分组范围不可直接等同于调用总价；0 倍率也不代表免费。",
-            key: (s) => c.publicRates(s).min,
-            view: (s) =>
-              c.publicRates(s).min == null
-                ? '<span class="wk-dim">暂无公开倍率</span>'
-                : `<strong>${c.publicRates(s).min}×</strong><small class="wk-cell-note">公开分组最低值</small>`,
-          },
-          {
-            label: "最低充值",
-            key: (s) => plain(s.minRecharge),
-            view: (s) => c.esc(plain(s.minRecharge)),
-          },
-          {
-            label: "支付方式",
-            key: (s) =>
-              s.payments
-                .map((p) => p.key)
-                .sort()
-                .join("|"),
-            view: (s) =>
-              s.payments.length
-                ? `<div class="wk-compare-payments">${s.payments.map((p) => `<span><img src="${c.esc(p.icon)}" alt="" width="17" height="17">${c.esc(p.name)}</span>`).join("")}</div>`
-                : '<span class="wk-dim">未公开</span>',
-          },
-        ],
-      },
-      {
-        title: "服务与保障",
-        rows: [
-          { label: "站点类型", key: (s) => s.kind, view: (s) => c.esc(s.kind) },
-          {
-            label: "发票",
-            key: (s) => plain(s.invoice),
-            view: (s) => c.esc(plain(s.invoice)),
-          },
-          {
-            label: "退款政策",
-            key: (s) => plain(s.refund),
-            view: (s) => c.esc(plain(s.refund)),
-          },
-          {
-            label: "来源收录时间",
-            key: (s) => s.listedAt,
-            view: (s) => c.esc(s.listedAt || "未收录"),
-          },
-        ],
-      },
-    ];
-  }
-
   function compare(c) {
     const selected = c.state.compare
       .map((id) => c.sites.find((s) => s.id === id))
@@ -362,7 +265,7 @@ export default function create(window) {
       '站点对比 <span class="wk-heading-count">' +
         selected.length +
         " / 4</span>",
-      "并排看清模型、计费与服务差异，再选适合自己的。",
+      "同一模型，比较真实检测、响应性能、报价与渠道差异。",
       `${selected.length ? action(c, "清空对比", "clear-compare", "", "wk-button wk-quiet") : ""}${action(c, glyph.plus + " 添加站点", "work-choose-sites", "", "wk-button wk-primary")}`,
     );
     if (!selected.length)
@@ -382,8 +285,12 @@ export default function create(window) {
             ) + '<a class="wk-button" href="#/saved">从收藏中挑选</a>',
           ) +
           `<div class="wk-compare-explain">${[
-            ["layers", "模型与计费", "具体模型、公开分组倍率、起充金额"],
-            ["activity", "连接与表现", "来源可用率与延迟、待检测状态"],
+            ["layers", "模型与计费", "同一型号与分组的输入、输出、缓存报价"],
+            [
+              "activity",
+              "连接与表现",
+              "检测得分、糖果测试、指纹、首字与输出速度",
+            ],
             ["receipt", "服务与保障", "支付方式、发票、退款与收录时间"],
           ]
             .map(
@@ -392,29 +299,14 @@ export default function create(window) {
             )
             .join("")}</div>`,
       );
-    const groups = comparisonRows(c).map((g) => ({
-      ...g,
-      rows: g.rows.map((r) => ({
-        ...r,
-        equal:
-          selected.length > 1 &&
-          selected.every((s) => Object.is(r.key(s), r.key(selected[0]))),
-      })),
-    }));
-    const bestLatency = Math.min(
-      ...selected.map((s) => s.latency).filter(Number.isFinite),
-    );
-    const distinctLatency =
-      new Set(selected.map((s) => s.latency).filter(Number.isFinite)).size > 1;
-    const table = `<div class="wk-matrix-scroll" tabindex="0" role="region" aria-label="站点参数对比，可横向滚动"><table class="wk-matrix" style="--wk-columns:${selected.length}"><thead><tr><th scope="col"><span>比较维度</span><small>${selected.length < 2 ? "再添加一家开始比较" : "同一次来源快照"}</small></th>${selected.map((s) => `<th scope="col"><div class="wk-matrix-identity">${c.logo(s)}${removeButton(c, s)}</div><a href="#/site/${s.id}">${c.esc(s.name)}</a><small>${c.esc(s.domain)}</small><a class="wk-link wk-matrix-detail" href="#/site/${s.id}">查看详情 ${c.icon("arrow")}</a></th>`).join("")}</tr></thead>${groups.map((g) => `<tbody><tr class="wk-matrix-group"><th colspan="${selected.length + 1}">${g.title}</th></tr>${g.rows.map((r) => `<tr data-equal="${r.equal}"><th scope="row">${r.label}${r.help ? `<small>${r.help}</small>` : ""}</th>${selected.map((s) => `<td>${r.view(s)}${r.label === "来源平均延迟" && distinctLatency && s.latency === bestLatency ? '<small class="wk-cell-note wk-green">所选中来源延迟较低</small>' : ""}</td>`).join("")}</tr>`).join("")}</tbody>`).join("")}</table></div>`;
     return wrap(
       "compare",
       heading +
-        `<div class="wk-comparison-toolbar"><label><input type="checkbox" id="wk-differences" ${ui.differences && selected.length > 1 ? "checked" : ""} ${selected.length < 2 ? "disabled" : ""}> 只看不同项</label><span>横向比较 ${selected.length} 家服务商${selected.length < 4 ? ` · ${action(c, "继续添加", "work-choose-sites", "", "wk-inline")}` : ""}</span></div><p class="wk-mobile-hint">← 左右滑动查看其他服务商 →</p>${table}<p class="wk-only-equal" hidden>所选服务商的已收录参数相同，取消「只看不同项」可查看全部资料。</p>` +
-        note(
-          c,
-          `公开资料快照 · ${c.esc(c.source.capturedAt)}，不构成实时监测或服务推荐。不同模型、分组与计费规则请在站点详情核对；缺失信息不按 0 处理。`,
-        ),
+        stationComparison(c, selected, window.view.comparison, {
+          action,
+          removeButton,
+          ui,
+        }),
     );
   }
 
@@ -422,24 +314,6 @@ export default function create(window) {
     return `<div class="wk-compare-picker"><p>最多选择 4 家服务商，已选 <strong>${c.state.compare.length} / 4</strong>。</p><label class="wk-search">${c.icon("search")}<input id="wk-picker-search" placeholder="搜索站点名称、域名" aria-label="搜索待对比站点" value="${c.esc(query)}"></label><div class="wk-picker-list">${c.sites.map((s) => `<button type="button" class="wk-picker-option" data-action="work-pick-compare" data-value="${s.id}" data-search="${c.esc((s.name + " " + s.domain).toLowerCase())}" aria-pressed="${c.state.compare.includes(s.id)}" ${!c.state.compare.includes(s.id) && c.state.compare.length >= 4 ? "disabled" : ""}>${c.logo(s)}<span><strong>${c.esc(s.name)}</strong><small>${c.esc(s.domain)} · ${s.modelCount} 个来源模型</small></span><i>${c.state.compare.includes(s.id) ? c.icon("check") : glyph.plus}</i></button>`).join("")}</div><p id="wk-picker-empty" hidden>没有匹配站点，试试其他关键词。</p><div class="wk-picker-foot"><span>模型与价格信息以服务商为准</span>${action(c, "完成选择", "close", "", "wk-button wk-primary")}</div></div>`;
   }
 
-  function differences(root) {
-    const checked = root.querySelector("#wk-differences")?.checked;
-    root
-      .querySelectorAll("[data-equal]")
-      .forEach(
-        (row) => (row.hidden = !!checked && row.dataset.equal === "true"),
-      );
-    let visible = 0;
-    root.querySelectorAll(".wk-matrix tbody").forEach((body) => {
-      const any = [...body.querySelectorAll("[data-equal]")].some(
-        (r) => !r.hidden,
-      );
-      body.hidden = !any;
-      if (any) visible++;
-    });
-    const notice = root.querySelector(".wk-only-equal");
-    if (notice) notice.hidden = visible > 0;
-  }
   window.KUGNI_WORKSPACE = {
     check,
     history,

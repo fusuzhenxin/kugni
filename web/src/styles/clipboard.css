@@ -1,0 +1,48 @@
+.clipboard-dialog {
+  width: min(480px, calc(100vw - 32px));
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 24px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+.clipboard-dialog::backdrop {
+  background: #172b4b45;
+}
+.clipboard-dialog h2 {
+  font-size: 19px;
+  margin: 0 0 10px;
+}
+.clipboard-dialog p {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 0 0 16px;
+}
+.clipboard-dialog textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.clipboard-dialog button {
+  display: block;
+  margin: 16px 0 0 auto;
+  border: 0;
+  border-radius: 9px;
+  padding: 9px 20px;
+  background: var(--blue);
+  color: var(--paper, #fff);
+  font: inherit;
+  cursor: pointer;
+}
+.clipboard-dialog :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}

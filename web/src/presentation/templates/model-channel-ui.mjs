@@ -1,3 +1,4 @@
+import { sourceLatency, sourceThroughput } from "./source-performance-ui.mjs";
 import { modelBrand } from "../model-catalog.mjs";
 import { sourceDate, sourceLink } from "./station-source-ui.mjs";
 import { orderedCallTrend } from "./channel-calls-ui.mjs";
@@ -42,7 +43,16 @@ export function modelChannelRows(site, mode = "model") {
       if (!matches.length) return [{ ...row, group: row.cells[1] }];
       return matches.map((channel) => {
         used.add(channel.id || channel);
-        return { ...row, group: groupName(channel), channel };
+        return {
+          ...row,
+          cells: row.cells.map((value, i) =>
+            i === 6 && channel.avgLatencyMs != null
+              ? sourceLatency(channel)
+              : value,
+          ),
+          group: groupName(channel),
+          channel,
+        };
       });
     });
     for (const channel of modelChannels) {
@@ -50,7 +60,15 @@ export function modelChannelRows(site, mode = "model") {
       for (const model of channel.modelIds) {
         rows.push({
           brand: brand(channel),
-          cells: [model, groupName(channel), "—", "—", "—", "未测", "—"],
+          cells: [
+            model,
+            groupName(channel),
+            "—",
+            "—",
+            "—",
+            "未测",
+            sourceLatency(channel),
+          ],
           group: groupName(channel),
           channel,
         });
@@ -125,9 +143,12 @@ export function channelTrend(channel, snapshot, range, esc) {
         : "尚未接入渠道监控";
     return `<div class="channel-trend" data-range="${esc(range)}"><small class="channel-source-state">${esc(message)}</small></div>`;
   }
+  if (snapshot?.historyKind === "configuration") {
+    return `<div class="channel-trend"><small class="channel-source-state" title="${esc(channel.note || "站方开放配置，不是实时监测")}">${snapshot.stale ? "待更新 · " : ""}来源配置：${esc(channel.reportedStatus || "未知")} · 无调用历史</small></div>`;
+  }
   const ordered = orderedCallTrend(channel, snapshot, range, esc);
   if (ordered) return ordered;
-  const end = ms(snapshot?.collectedAt) || 0,
+  const end = ms(snapshot?.sourceWindowEnd || snapshot?.collectedAt) || 0,
     days = { "24h": 1, "7d": 7, "30d": 30 }[range] || 1;
   const start = end - days * 86400000,
     count = days === 1 ? 24 : days === 7 ? 28 : 30;
@@ -196,16 +217,19 @@ export function channelTrend(channel, snapshot, range, esc) {
     return `<span class="channel-segment ${tone(state)}" title="${esc(title)}"></span>`;
   }).join("");
   const stale = channel?.status === "未核验" || snapshot?.stale;
-  return `<div class="channel-trend" data-range="${esc(range)}"><div class="channel-trend-meta"><b title="${esc(label)}">${esc(formatted)}</b><time title="${esc((stale ? "待更新 · " : "") + "更新时间（北京时间） " + sourceDate(at))}">${stale && at ? '<span class="channel-stale-dot" aria-label="待更新"></span>' : ""}${esc(updated)}</time></div><div class="channel-segments" title="${esc(channel?.note || "来源历史状态")}" role="img" aria-label="${esc(label + " " + formatted + " · " + (points.length ? "来源历史状态" : "暂无历史记录"))}">${segments}</div>${!points.length && channel?.reportedStatus ? `<small class="channel-source-state">来源自报 ${esc(channel.reportedStatus)}${channel.status === "未核验" ? " · 未核验" : ""}</small>` : ""}</div>`;
+  return `<div class="channel-trend" data-range="${esc(range)}"><div class="channel-trend-meta"><b title="${esc(label)}">${esc(formatted)}</b><time title="${esc((stale ? "待更新 · " : "") + (channel.timeBasis === "hour-bucket-start" ? "最近统计桶起始（非实时心跳，北京时间） " : "更新时间（北京时间） ") + sourceDate(at))}">${stale && at ? '<span class="channel-stale-dot" aria-label="待更新"></span>' : ""}${esc(updated)}</time></div><div class="channel-segments" title="${esc(channel?.note || "来源历史状态")}" role="img" aria-label="${esc(label + " " + formatted + " · " + (points.length ? "来源历史状态" : "暂无历史记录"))}">${segments}</div>${sourceThroughput(channel, esc)}${!points.length && channel?.reportedStatus ? `<small class="channel-source-state">来源自报 ${esc(channel.reportedStatus)}${channel.status === "未核验" ? " · 未核验" : ""}</small>` : ""}</div>`;
 }
 
 export function channelToolbar(view, snapshot, esc) {
   const ordered = snapshot?.historyKind === "ordered-calls";
-  const sourceTitle = ordered
-    ? "渠道状态 · 近期调用（非时间轴）"
-    : snapshot?.historyScope === "site-wide"
-      ? "全站调用统计（不区分渠道）"
-      : "渠道状态 · 来源站点监控";
+  const sourceTitle =
+    snapshot?.historyKind === "configuration"
+      ? "分组开放配置（非调用监测）"
+      : ordered
+        ? "渠道状态 · 近期调用（非时间轴）"
+        : snapshot?.historyScope === "site-wide"
+          ? "全站调用统计（不区分渠道）"
+          : "渠道状态 · 来源站点监控";
   const legend = ordered
     ? '<i class="good"></i>调用成功<i class="bad"></i>调用失败<i class="unknown"></i>无记录'
     : '<i class="good"></i>正常<i class="warn"></i>性能下降<i class="bad"></i>异常<i class="unknown"></i>无记录';
@@ -232,5 +256,5 @@ export function channelToolbar(view, snapshot, esc) {
     .map(([v, text]) => button("detail-model-range", v, text, view.range === v))
     .join(
       "",
-    )}</div></div>${snapshot ? `<div class="model-channel-source"><span title="${ordered ? "近期调用记录 · 较早 → 最近" : "来源历史状态"}">${sourceTitle}</span><span>更新于 <time>${esc(sourceDate(snapshot.collectedAt))}</time>（北京时间）</span><span class="channel-legend">${legend}</span>${sourceLink(snapshot.sourceUrl, esc)}</div>` : ""}`;
+    )}</div></div>${snapshot ? `<div class="model-channel-source"><span title="${ordered ? "近期调用记录 · 较早 → 最近" : "来源历史状态"}">${sourceTitle}</span><span>更新于 <time>${esc(sourceDate(snapshot.collectedAt))}</time>（北京时间）</span>${snapshot.historyKind === "configuration" ? "" : `<span class="channel-legend">${legend}</span>`}${sourceLink(snapshot.sourceUrl, esc)}</div>` : ""}`;
 }

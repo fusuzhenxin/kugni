@@ -26,11 +26,11 @@ def instant(value):
 
 
 def collection_health(db):
-    stations = list(db.scalars(select(Record).where(Record.module == 'stations')))
+    stations = list(db.scalars(select(Record).where(Record.module == 'stations',Record.status=='已收录')))
     tasks = list(db.scalars(select(Record).where(Record.module.in_(['station-sync-tasks', 'collection-tasks']))))
     runs = list(db.scalars(select(Record).where(Record.module.in_(['station-sync-runs', 'collection-runs'])).order_by(Record.created_at.desc()).limit(3000)))
     findings = {r.data.get('station'): r for r in db.scalars(select(Record).where(Record.module == 'station-source-findings'))}
-    prices = {r.data.get('stationId') or r.slug: r for r in db.scalars(select(Record).where(Record.module == 'source-pricing'))}
+    prices = {r.data.get('stationId') or r.slug: r for r in db.scalars(select(Record).where(Record.module == 'source-pricing',Record.status=='已发布'))}
     output = []
     for station in stations:
         related = [t for t in tasks if t.data.get('station') == station.id]
@@ -54,6 +54,7 @@ def collection_health(db):
             'nextRun': min((d.isoformat() for d in due if d), default=''), 'late': late, 'stale': stale,
             'channels': len(snapshot.get('channels', [])), 'modelChannels': len(snapshot.get('modelChannels', [])),
             'channelUpdatedAt': snapshot.get('collectedAt', ''), 'sourceType': snapshot.get('sourceType', ''),
+            'configurationOnly':snapshot.get('historyKind')=='configuration',
             'models': pricing.data.get('modelCount', len({r['cells'][0] for r in pricing.data.get('rows', []) if r.get('cells')})) if pricing else 0,
             'quotes': len(pricing.data.get('rows', [])) if pricing else 0,
             'pricingUpdatedAt': pricing.data.get('collectedAt', '') if pricing else '',
@@ -61,9 +62,11 @@ def collection_health(db):
             'consecutiveFailures': next((i for i, r in enumerate(jobs) if r.status != '失败'), len(jobs)),
             'finding': {'status': finding.status, 'body': finding.data.get('body', ''), 'sourceUrl': finding.data.get('sourceUrl', '')} if finding else None})
     recent = [r for r in runs if r.created_at >= now() - timedelta(days=1) and r.status not in ['排队中', '采集中']]
-    return {'updatedAt': now().isoformat(), 'summary': {'stations': len(stations), 'withChannels': sum(r['channels'] > 0 for r in output),
+    return {'updatedAt': now().isoformat(), 'summary': {'stations': len(stations), 'withChannels': sum(r['channels'] > 0 or r['modelChannels'] > 0 for r in output),
         'withPricing': sum(bool(r['pricingUpdatedAt']) for r in output), 'attention': sum(r['status'] in ['需处理', '部分成功', '需要验证'] for r in output),
         'activeJobs': sum(r.status in ['排队中', '采集中'] for r in runs), 'runs24h': len(recent),
+        'stale':sum(r['stale'] for r in output),'withoutChannels':sum(not r['channels'] and not r['modelChannels'] for r in output),
+        'configurationOnly':sum(r['configurationOnly']for r in output),
         'successRate24h': round(sum(r.status == '已完成' for r in recent) / len(recent) * 100, 2) if recent else None},
         'stations': output,
         'jobs': [{'id': r.id, 'name': r.name, 'status': r.status, 'kind': r.module, 'createdAt': r.created_at.isoformat(),
@@ -101,7 +104,34 @@ def translation_health(db):
 @router.get('/collection-health/')
 def health(user: User = Depends(require_user), db: Session = Depends(get_db)):
     authorize(db, user, 'collection-health')
-    return collection_health(db)
+    result=collection_health(db)
+    try:
+        role=check_permission(db,user,module('station-sync-tasks'),'run')
+        result['canRefresh']=role.scope=='all'
+    except HTTPException:result['canRefresh']=False
+    return result
+
+
+@router.post('/collection-health/refresh-stale/')
+def refresh_stale(user:User=Depends(require_user),db:Session=Depends(get_db)):
+    authorize(db,user,'collection-health')
+    if check_permission(db,user,module('station-sync-tasks'),'run').scope!='all':raise HTTPException(403,'刷新来源需要全站采集运行权限')
+    from .station_sources import queue_sync
+    health=collection_health(db)
+    pending={r['id']:r for r in health['stations']if (r['stale']or r['late'])and r['enabled']}
+    results=[]
+    for task in db.scalars(select(Record).where(Record.module=='station-sync-tasks',Record.status=='启用')):
+        identity=task.data.get('station')
+        if identity not in pending:continue
+        station=pending.pop(identity)
+        try:
+            job=queue_sync(db,task,user);db.flush();results.append(dict(station=station['name'],status='已排队',id=job.id))
+        except HTTPException as e:results.append(dict(station=station['name'],status='跳过',reason=str(e.detail)))
+        if len(results)>=20:break
+    from .admin_service import audit
+    audit(db,user,'run',module('station-sync-tasks'),'refresh-stale',{'results':results})
+    db.commit()
+    return dict(results=results,queued=sum(r['status']=='已排队'for r in results))
 
 
 @router.get('/translation-health/')

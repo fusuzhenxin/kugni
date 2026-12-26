@@ -65,3 +65,36 @@ def test_translation_preserves_links_but_does_not_treat_adjacent_chinese_as_url(
     assert valid_translation(source, 'Credits billing: https://www.example.com/docs/123.')
     assert valid_translation(source, 'Credits billing: https://www.example.com/docs/123')
     assert not valid_translation(source, 'Credits billing: https://evil.example/docs/123')
+
+
+def test_provider_recovery_retries_sources_after_six_failed_attempts():
+    ids = slots()
+    with SessionLocal() as db:
+        for identity in ids:
+            row = db.get(Record, identity)
+            row.status = '翻译失败'
+            row.data = {**row.data, 'attempts': 6, 'nextAttempt': ''}
+        db.commit()
+    assert process_batch(lambda sources: ['Recovered public description.', 'Recovered public text.'])
+    with SessionLocal() as db:
+        assert all(db.get(Record, identity).status == '已翻译' for identity in ids)
+        assert not public_bundle(db)['pendingSources']
+
+
+def test_reviewed_translations_are_reused_even_during_provider_backoff(monkeypatch):
+    from datetime import timedelta
+    from app.models import now
+    ids = slots()
+    monkeypatch.setattr('app.localization.builtins', lambda: {
+        '同一段公开介绍。': 'Reviewed public description.', '另一段公开文字。': 'Reviewed public text.'})
+    with SessionLocal() as db:
+        provider = db.get(Record, 'translation-provider')
+        if not provider:
+            provider = Record(id='translation-provider', module='translation-system', name='Provider', data={})
+            db.add(provider)
+        provider.data = {'nextAttempt': (now() + timedelta(hours=1)).isoformat()}
+        db.commit()
+    monkeypatch.setattr('app.translation_batch.free_batch', lambda _: (_ for _ in ()).throw(AssertionError('No network needed')))
+    assert process_batch()
+    with SessionLocal() as db:
+        assert all(db.get(Record, identity).status == '已翻译' for identity in ids)

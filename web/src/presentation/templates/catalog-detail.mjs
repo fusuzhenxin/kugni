@@ -1,4 +1,6 @@
 const paths = {
+  gift: '<path d="M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9H8a3 3 0 1 1 3-3l1 3Zm0 0h4a3 3 0 1 0-3-3l-1 3Z"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
   arrow: '<path d="M7 17 17 7M7 7h10v10"/>',
   back: '<path d="M19 12H5m6-6-6 6 6 6"/>',
   layers:

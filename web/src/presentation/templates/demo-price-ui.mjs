@@ -6,7 +6,7 @@ export default function create(window) {
   const data = window.KUGNI_DEMO_QUOTES;
 
   const state = {
-    mode: "demo",
+    mode: window.view.priceMode || "snapshot",
     method: "budget",
     scenario: "daily",
     budget: 100,
@@ -127,7 +127,8 @@ export default function create(window) {
   }
 
   function tabs() {
-    return `<div class="quote-mode-tabs"><button type="button" data-action="demo-mode" data-value="demo" aria-pressed="${state.mode === "demo"}">效果演示</button><button type="button" data-action="demo-mode" data-value="snapshot" aria-pressed="${state.mode === "snapshot"}">来源快照</button></div>`;
+    const en = window.KUGNI_LOCALE === "en";
+    return `<div class="quote-mode-tabs"><button type="button" data-action="demo-mode" data-value="snapshot" aria-pressed="${state.mode === "snapshot"}">${en ? "Compare model quotes" : "模型报价对比"}</button><button type="button" data-action="demo-mode" data-value="demo" aria-pressed="${state.mode === "demo"}">${en ? "Budget & usage" : "预算与用量"}</button></div>`;
   }
 
   function inputField(key, title, unit, max, step = "1") {
@@ -158,13 +159,13 @@ export default function create(window) {
             )
             .join("")}</div><span>自动带入输入 / 输出比例</span></div>`
         : ""
-    }<div class="demo-fields ${budget ? "demo-budget-fields" : "demo-custom-fields"}"><label class="demo-model"><span>具体模型</span><div><span id="demo-model-icon">${brandIcon(data.models.find((m) => m.id === drafts.model).brand)}</span><select name="model" aria-label="具体模型">${data.models.map((m) => `<option value="${m.id}" ${m.id === drafts.model ? "selected" : ""}>${m.id}</option>`).join("")}</select></div></label>${budget ? inputField("budget", "使用预算", "元", 1000000, "0.01") : [inputField("input", "每次输入", "tokens", 10000000), inputField("output", "每次输出", "tokens", 10000000), inputField("calls", "每月调用", "次", 10000000)].join("")}${inputField("hit", "输入缓存命中率", "%", 100, "0.1")}</div><div class="demo-usage-caption" id="demo-usage-caption"></div><p id="demo-validation" role="status"></p>`;
+    }<div class="demo-fields ${budget ? "demo-budget-fields" : "demo-custom-fields"}"><label class="demo-model"><span>具体模型</span><div><span id="demo-model-icon">${brandIcon((data.models.find((m) => m.id === drafts.model) || data.models[0]).brand)}</span><select name="model" aria-label="具体模型">${data.models.map((m) => `<option value="${m.id}" ${m.id === drafts.model ? "selected" : ""}>${m.id}</option>`).join("")}</select></div></label>${budget ? inputField("budget", "使用预算", "元", 1000000, "0.01") : [inputField("input", "每次输入", "tokens", 10000000), inputField("output", "每次输出", "tokens", 10000000), inputField("calls", "每月调用", "次", 10000000)].join("")}${inputField("hit", "输入缓存命中率", "%", 100, "0.1")}</div><div class="demo-usage-caption" id="demo-usage-caption"></div><p id="demo-validation" role="status"></p>`;
   }
 
   function page(h) {
     helpers = h;
     const { icon } = h;
-    return `<section class="price-demo cost-page">${tabs()}<header class="cost-heading"><div><span class="cost-eyebrow">COMPARE WHAT YOUR BUDGET CAN BUY</span><h1>价格对比<span id="demo-method-title">同样的预算，哪家更划算？</span></h1><p>先按预算看参考购买力，也可以填入自己的实际用量。</p></div><span class="demo-data-pill">${icon("layers")} 虚构数据演示</span></header><div class="demo-notice">${icon("info")}<span>以下服务商、渠道及价格全部虚构，仅用于预览对比效果。统一按人民币计算，不代表真实报价；预算结果按所选场景估算，不代表实际对话次数。</span></div><form id="price-form" class="demo-usage" novalidate>${controls()}</form><div id="price-result" aria-live="polite"></div></section>`;
+    return `<section class="price-demo cost-page">${tabs()}<header class="cost-heading"><div><span class="cost-eyebrow">COMPARE WHAT YOUR BUDGET CAN BUY</span><h1>价格对比<span id="demo-method-title">同样的预算，哪家更划算？</span></h1><p>先按预算看参考购买力，也可以填入自己的实际用量。</p></div><span class="demo-data-pill">${icon("layers")} 人民币 / 百万 Token</span></header><div class="demo-notice">${icon("info")}<span>仅使用同一型号、已核实币种与计费单位的人民币 Token 报价。预算按场景输入输出比例估算，动态计费、其他币种和单位未核实的报价请查看模型报价对比。</span></div><form id="price-form" class="demo-usage" novalidate>${controls()}</form><div id="price-result" aria-live="polite"></div></section>`;
   }
 
   function remember(form) {
@@ -198,7 +199,7 @@ export default function create(window) {
       cost = row.cost;
     return `<details class="demo-detail"><summary>${icon("receipt")} ${cost ? "查看单价与计算明细" : "查看缺失信息"} <span>⌄</span></summary><div class="demo-detail-content">${
       cost
-        ? `<p>${budget ? `${money(state.budget)} 预算的参考费用分配；各家保持相同输入 / 输出比例。` : "以下为渠道最终演示单价，统一按上方自定义用量计算。"}${cost.cacheSupported ? "" : "此渠道不支持缓存优惠，全部输入按普通输入价计算。"}</p><div class="demo-detail-grid">${[
+        ? `<p>${budget ? `${money(state.budget)} 预算的参考费用分配；各家保持相同输入 / 输出比例。` : "以下为渠道已核实单价，统一按上方自定义用量计算。"}${cost.cacheSupported ? "" : "此渠道不支持缓存优惠，全部输入按普通输入价计算。"}</p><div class="demo-detail-grid">${[
             ["input", "普通输入", "di"],
             ["output", "输出", "do"],
             ["cache", "缓存读取", "dc"],
@@ -324,6 +325,7 @@ export default function create(window) {
   }
   window.KUGNI_PRICE_DEMO = {
     page,
+    tabs,
     controls,
     quote,
     purchasingPower,

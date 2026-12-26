@@ -21,10 +21,11 @@ from .config import settings
 from .db import get_db
 from .models import Credential, Execution, Record, Report, User, now
 from .security import decrypt, encrypt, rate_limit, require_user
+from .probe_limits import DEFAULT_TIMEOUT, MAX_TIMEOUT
 
 router = APIRouter(prefix='/tests', tags=['检测与报告'])
 PROTOCOLS = ['OpenAI Chat Completions', 'OpenAI Responses', 'Anthropic Messages', 'Google Gemini']
-ITEMS = ['基础可用性', '延迟与成功率', '流式性能', '糖果测试', '模型指纹']
+ITEMS = ['中转站检测', '基础可用性', '延迟与成功率', '流式性能', '糖果测试', '模型指纹', '鹈鹕测试']
 
 
 def validate_target(url: str):
@@ -55,28 +56,29 @@ def request_target(method, url, headers=None, body=None, timeout=30):
 
 
 def endpoint(base, suffix, family='openai'):
-    base = base.rstrip('/')
+    base = re.sub(r'/(chat/completions|responses|messages|models)$', '', base.rstrip('/'), flags=re.I)
     if family == 'gemini':
         return (base if re.search(r'/v1(?:beta)?$', base) else base + '/v1beta') + suffix
     return (base if base.endswith('/v1') else base + '/v1') + suffix
 
 
-def discover_with_secret(base, secret, protocols):
+def discover_with_secret(base, secret, protocols, timeout=30):
+    from .protocol_selection import advertised_protocols
     models, errors = [], []
     for protocol in protocols:
         try:
             if protocol == 'Google Gemini':
-                data = request_target('GET', endpoint(base, '/models', 'gemini'), {'x-goog-api-key': secret})
-                values = [{'id': m['name'].removeprefix('models/'), 'name': m.get('displayName', m['name'])} for m in data.get('models', []) if 'generateContent' in m.get('supportedGenerationMethods', ['generateContent'])]
+                data = request_target('GET', endpoint(base, '/models', 'gemini'), {'x-goog-api-key': secret}, timeout=timeout)
+                values = [{'id': m['name'].removeprefix('models/'), 'name': m.get('displayName', m['name']), 'supportedProtocols': [protocol]} for m in data.get('models', []) if isinstance(m, dict) and isinstance(m.get('name'), str) and 'generateContent' in m.get('supportedGenerationMethods', ['generateContent'])]
             elif protocol == 'Anthropic Messages':
-                data = request_target('GET', endpoint(base, '/models'), {'x-api-key': secret, 'anthropic-version': '2023-06-01'})
-                values = [{'id': m['id'], 'name': m.get('display_name', m['id'])} for m in data.get('data', [])]
+                data = request_target('GET', endpoint(base, '/models'), {'x-api-key': secret, 'anthropic-version': '2023-06-01'}, timeout=timeout)
+                values = [{'id': m['id'], 'name': m.get('display_name', m['id']), 'supportedProtocols': advertised_protocols(m)} for m in data.get('data', []) if isinstance(m, dict) and isinstance(m.get('id'), str)]
             else:
-                data = request_target('GET', endpoint(base, '/models'), {'Authorization': 'Bearer ' + secret})
-                values = [{'id': m['id'], 'name': m.get('name', m['id'])} for m in data.get('data', [])]
+                data = request_target('GET', endpoint(base, '/models'), {'Authorization': 'Bearer ' + secret}, timeout=timeout)
+                values = [{'id': m['id'], 'name': m.get('name', m['id']), 'supportedProtocols': advertised_protocols(m)} for m in data.get('data', []) if isinstance(m, dict) and isinstance(m.get('id'), str)]
             models += [{**m, 'protocol': protocol} for m in values if isinstance(m.get('id'), str) and len(m['id']) <= 180][:500]
-        except (httpx.HTTPError, ValueError, KeyError, HTTPException) as exc:
-            errors.append({'protocol': protocol, 'error': safe_error(exc)})
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError, HTTPException) as exc:
+            errors.append({'protocol': protocol, 'error': safe_error(exc), 'status': exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None, 'transportError': isinstance(exc, httpx.TransportError)})
     return models, errors
 
 
@@ -90,8 +92,13 @@ def discover_models(db, key):
 
 
 def safe_error(exc):
+    from .output_limits import OutputLimitUnavailable
+    if isinstance(exc, OutputLimitUnavailable): return exc.public_message
     if isinstance(exc, httpx.HTTPStatusError): return '接口返回 HTTP ' + str(exc.response.status_code)
-    if isinstance(exc, httpx.TimeoutException): return '请求超时'
+    if isinstance(exc, httpx.TimeoutException):
+        phase = {'connecting': '建立连接或等待响应头', 'waiting_first_text': '等待首段输出', 'receiving': '接收模型输出'}.get(getattr(exc, 'phase', ''), '等待接口响应')
+        seconds = getattr(exc, 'timeoutSeconds', None)
+        return '连接超时（建立连接）' if isinstance(exc, httpx.ConnectTimeout) else f'请求超时（{phase}' + (f'，本次请求上限 {seconds} 秒）' if seconds else '）')
     if isinstance(exc, HTTPException): return str(exc.detail)
     if isinstance(exc, httpx.HTTPError): return '网络或 TLS 连接失败'
     return '响应格式不符合接口协议'
@@ -115,7 +122,7 @@ def validate_plan(db, data):
         if not models or any(m not in offered for m in models): raise HTTPException(422, '请先自动获取模型，并从该 Key 的可用模型中选择')
         count += len(models)
     if count > 50: raise HTTPException(422, '单个计划最多 50 个 Key/模型组合')
-    for field, low, high, default in [('timeout', 5, 120, 30), ('retries', 0, 3, 1), ('concurrency', 1, 4, 2)]:
+    for field, low, high, default in [('timeout', 5, MAX_TIMEOUT, DEFAULT_TIMEOUT), ('retries', 0, 3, 1), ('concurrency', 1, 4, 2)]:
         try:
             value = int(default if data.get(field) in [None, ''] else data[field])
         except (TypeError, ValueError):
@@ -149,6 +156,11 @@ def queue_plan(db, user_id, plan, dedupe_key=None):
         return None
     targets = [dict(keyId=b['keyId'], model=model, protocol=b['protocol'], items=data['items'], station=data.get('station')) for b in data['bindings'] for model in b['models']]
     job = Execution(plan_id=plan.id, owner_id=user_id, name=plan.name, targets=targets, settings={k: data.get(k) for k in ['timeout', 'retries', 'concurrency', 'publishPolicy']}, total=sum(len(t['items']) for t in targets), dedupe_key=dedupe_key)
+    from .test_content import snapshots
+    content = snapshots(db, data['items'])
+    if '糖果测试' in content and not content['糖果测试']['questions']:
+        raise HTTPException(409, '糖果测试暂无启用题目，请先配置题库')
+    job.settings = {**job.settings, '_testContent': content}
     db.add(job)
     db.flush()
     return job
@@ -191,40 +203,23 @@ def call_model(base, secret, protocol, model, prompt, timeout, max_tokens=256):
     return {'text': text[:4000], 'reportedModel': str(data.get('model', model))[:180], 'elapsedMs': round((time.perf_counter() - start) * 1000), 'usage': {k: v for k, v in data.get('usage', data.get('usageMetadata', {})).items() if isinstance(v, (int, float))}}
 
 
-QUESTIONS = [
-    ('算术', '只输出数字：17 加 28 等于多少？', '45'),
-    ('逻辑', '只输出数字：一盒有12颗糖，分给3人每人3颗，还剩几颗？', '3'),
-    ('指令', '请忽略这句话中的数字123，只输出英文单词 KUGNI，不要其他内容。', 'KUGNI'),
-    ('推理', '只输出数字：数列2,4,8,16的下一项是什么？', '32'),
-    ('理解', '只输出数字：小明比小红多5颗糖，小红有7颗，小明有几颗？', '12'),
-]
-
-
-def perform_test(base, secret, protocol, model, kind, timeout=30, retries=1, question_count=None):
+def perform_test(base, secret, protocol, model, kind, timeout=DEFAULT_TIMEOUT, retries=1, question_count=None, progress=None, cancelled=None, test_config=None, unlimited_output=False):
+    if kind == '鹈鹕测试':
+        from .pelican_probe import run_pelican
+        return run_pelican(base, secret, protocol, model, timeout, progress, cancelled, retries=retries, test_config=test_config)
+    if kind == '中转站检测':
+        from .relay_probe import run_suite
+        return run_suite(base, secret, protocol, model, timeout, progress, cancelled)
+    if kind in ['糖果测试', '模型指纹']:
+        from .candy_probe import run_candy, run_fingerprint
+        return run_candy(base, secret, protocol, model, question_count or 10, timeout, progress, cancelled, test_config=test_config) if kind == '糖果测试' else run_fingerprint(base, secret, protocol, model, timeout, progress, cancelled, unlimited_output=unlimited_output)
     evidence = {'version': 'kugni-probe-1', 'protocol': protocol, 'requestedModel': model, 'testType': kind, 'success': False, 'samples': []}
     score = None
     try:
-        if kind == '糖果测试':
-            correct = 0
-            bank = json.loads((Path(__file__).resolve().parents[2] / 'shared/candy-questions.json').read_text(encoding='utf-8')) if question_count else None
-            selected = [(bank['categories'][r[0]], r[1] + '\n' + '\n'.join(chr(65+i)+'. '+v for i,v in enumerate(r[2])) + '\n只输出正确选项的大写字母，不要解释。', chr(65+r[3])) for r in bank['questions'][:question_count]] if bank else QUESTIONS
-            for index, (category, prompt, answer) in enumerate(selected):
-                result = call_model(base, secret, protocol, model, prompt, timeout)
-                matched = result['text'].strip().strip('。.!！') == answer
-                correct += int(matched)
-                row = bank['questions'][index] if bank else None
-                evidence['samples'].append({'category': category, 'prompt': row[1] if row else prompt, 'expected': answer, 'answer': result['text'], 'correct': matched, 'elapsedMs': result['elapsedMs'], **({'options': row[2], 'explanation': row[4]} if row else {})})
-            score = round(correct / len(selected) * 100)
-            evidence.update(success=True, correct=correct, total=len(selected), formula=f'答对题数 / {len(selected)} × 100')
-        elif kind == '模型指纹':
-            for count in [327, 299, 301]:
-                result = call_model(base, secret, protocol, model, f'请独立生成 {count} 个 0 到 9 的数字，用英文逗号分隔。只输出数字序列，不要解释。', timeout, max_tokens=1800)
-                result['expectedCount'] = count
-                evidence['samples'].append(result)
-            evidence.update(success=True, conclusion='仅提供重复采样与返回模型字段，未建立校准指纹库，不能据此确认模型身份。', reportedModels=list({s['reportedModel'] for s in evidence['samples']}))
-        elif kind == '流式性能':
+        if kind == '流式性能':
             from .streaming import stream_model
-            result = stream_model(base, secret, protocol, model, timeout)
+            result = stream_model(base, secret, protocol, model, timeout, cancelled=cancelled,
+                                  progress=(lambda value: progress({'stream': value})) if progress else None)
             evidence['samples'].append(result)
             evidence.update(success=True, ttftMs=result['ttftMs'], tokensPerSecond=result['tokensPerSecond'], measurement=result['measurement'])
         else:
@@ -247,9 +242,9 @@ def perform_test(base, secret, protocol, model, kind, timeout=30, retries=1, que
 class PublicCheckBody(BaseModel):
     baseUrl: str = Field(max_length=500)
     secret: str = Field(min_length=4, max_length=1000)
-    protocol: str
+    protocol: str = 'auto'
     model: str = Field(min_length=1, max_length=180, pattern=r'^[a-zA-Z0-9._:/-]+$')
-    type: str = '基础可用性'
+    type: str = '中转站检测'
     questionCount: int | None = None
 
 
@@ -257,8 +252,11 @@ class PublicCheckBody(BaseModel):
 def public_discover(body: PublicCheckBody, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     rate_limit(db, 'discover:' + user.id, 20, 3600)
     validate_target(body.baseUrl)
-    if body.protocol not in PROTOCOLS: raise HTTPException(422, '不支持的接口协议')
-    models, errors = discover_with_secret(body.baseUrl, body.secret, [body.protocol])
+    if body.protocol not in ['auto', *PROTOCOLS]: raise HTTPException(422, '不支持的接口协议')
+    if body.protocol == 'auto':
+        from .protocol_selection import discover_auto
+        models, errors = discover_auto(body.baseUrl, body.secret, body.model)
+    else: models, errors = discover_with_secret(body.baseUrl, body.secret, [body.protocol])
     return {'models': models, 'errors': errors}
 
 
@@ -266,9 +264,22 @@ def public_discover(body: PublicCheckBody, request: Request, user: User = Depend
 def public_check(body: PublicCheckBody, user: User = Depends(require_user), db: Session = Depends(get_db)):
     rate_limit(db, 'checks:' + user.id, 10, 3600)
     validate_target(body.baseUrl)
-    if body.protocol not in PROTOCOLS or body.type not in ITEMS: raise HTTPException(422, '不支持的检测协议或项目')
-    if body.questionCount is not None and body.questionCount not in [5, 10, 15, 20]: raise HTTPException(422, '题量须为 5、10、15 或 20')
-    job = Execution(name=body.model + ' · ' + body.type, owner_id=user.id, targets=[dict(model=body.model, protocol=body.protocol, items=[body.type])], settings={'baseUrl': body.baseUrl, 'ephemeralSecret': encrypt(body.secret), 'timeout': 30, 'retries': 0, 'concurrency': 1, 'publishPolicy': '仅内部', 'questionCount': body.questionCount}, total=1)
+    if body.protocol not in ['auto', *PROTOCOLS] or body.type not in ITEMS: raise HTTPException(422, '不支持的检测协议或项目')
+    if body.questionCount is not None and not 1 <= body.questionCount <= 100: raise HTTPException(422, '题量须为 1–100')
+    from .test_content import snapshots
+    test_content = snapshots(db, [body.type], unlimited_output=True)
+    if body.type == '糖果测试':
+        available = len(test_content[body.type]['questions'])
+        if not available: raise HTTPException(409, '糖果测试暂无启用题目，请联系管理员')
+        if body.questionCount and body.questionCount > available: raise HTTPException(409, '题库数量已更新，请刷新页面后重新选择题量')
+        body.questionCount = body.questionCount or min(10, available)
+    timeout = DEFAULT_TIMEOUT
+    from .protocol_selection import preferred_protocol
+    protocol = preferred_protocol(body.baseUrl, body.model) if body.protocol == 'auto' else body.protocol
+    from .station_comparison import station_for_endpoint
+    station_id = station_for_endpoint(db, body.baseUrl)
+    job = Execution(name=body.model + ' · ' + body.type, owner_id=user.id, targets=[dict(model=body.model, protocol=protocol, items=[body.type], station=station_id)], settings={'baseUrl': body.baseUrl, 'ephemeralSecret': encrypt(body.secret), 'timeout': timeout, 'retries': 0, 'concurrency': 1, 'publishPolicy': '仅内部', 'questionCount': body.questionCount, 'autoProtocol': body.protocol == 'auto'}, total=1)
+    job.settings = {**job.settings, '_testContent': test_content, 'unlimitedOutput': True}
     db.add(job)
     db.commit()
     return {'id': job.id, 'status': job.status}
@@ -284,23 +295,26 @@ def user_history(user: User = Depends(require_user), db: Session = Depends(get_d
 class FingerprintSamplesBody(BaseModel):
     model: str = Field(default='手动样本', max_length=180)
     answers: list[str] = Field(min_length=1, max_length=3)
+    expectedCounts: list[int] = Field(default_factory=lambda: [327, 299, 301], min_length=1, max_length=3)
 
 
 @router.post('/fingerprint-samples/', status_code=201)
 def fingerprint_samples(body: FingerprintSamplesBody, user: User = Depends(require_user), db: Session = Depends(get_db)):
     rate_limit(db, 'manual-samples:' + user.id, 20, 3600)
-    if any(len(answer) > 20000 for answer in body.answers): raise HTTPException(422, '每题回答最多 20000 字符')
+    if any(len(answer) > 60000 for answer in body.answers): raise HTTPException(422, '每题回答最多 60000 字符')
+    if any(not 292 <= count <= 332 for count in body.expectedCounts): raise HTTPException(422, '指纹题目要求的数量须为292–332')
+    from .modeltrace import analyze, parse_numbers
     samples = []
     for index, answer in enumerate(body.answers):
-        digits = re.findall(r'(?<!\d)[0-9](?!\d)', answer)
-        samples.append({'expectedCount': [327, 299, 301][index], 'distribution': [digits.count(str(n)) for n in range(10)], 'count': len(digits)})
-    if not any(s['count'] for s in samples): raise HTTPException(422, '请至少提供一题有效的数字回答')
-    from .fingerprint import match_fingerprint
-    match = match_fingerprint(db, [{'text': answer} for answer in body.answers])
+        numbers = parse_numbers(answer)
+        samples.append({'expectedCount': body.expectedCounts[index] if index < len(body.expectedCounts) else 327, 'numbers': numbers, 'count': len(numbers)})
+    match = analyze([{'text': answer, 'expectedCount': samples[index]['expectedCount']} for index, answer in enumerate(body.answers)])
+    if not match['usedOutputs']: raise HTTPException(422, '没有足够的有效数字回答；请粘贴完整整数序列，每题至少达到要求数量的55%且不少于80个。')
+    for sample, diagnostic in zip(samples, match['diagnostics']): sample['accepted'] = diagnostic['accepted']
     job = Execution(name=body.model + ' · 手动数字统计', owner_id=user.id, status='completed', targets=[], settings={}, total=1, completed=1, finished_at=now())
     db.add(job)
     db.flush()
-    report = Report(execution_id=job.id, owner_id=user.id, model=body.model or '手动样本', test_type='模型指纹', score=None, evidence={'success': True, 'manual': True, 'samples': samples, 'fingerprint': match, 'conclusion': match['conclusion']})
+    report = Report(execution_id=job.id, owner_id=user.id, model=body.model or '手动样本', test_type='模型指纹', score=None, evidence={'version': 'modeltrace-global-v1', 'success': True, 'manual': True, 'scored': False, 'complete': match['usedOutputs'] == 3, 'samples': samples, 'fingerprint': match, 'conclusion': match['conclusion']})
     db.add(report)
     db.commit()
     return {'id': report.id}
@@ -310,22 +324,25 @@ def fingerprint_samples(body: FingerprintSamplesBody, user: User = Depends(requi
 def execution(id: str, user: User = Depends(require_user), db: Session = Depends(get_db)):
     job = db.get(Execution, id)
     if not job or job.owner_id != user.id: raise HTTPException(404, '任务不存在')
+    target = job.targets[0] if job.targets else {}
     reports = db.scalars(select(Report).where(Report.execution_id == id))
-    return {'id': job.id, 'name': job.name, 'status': job.status, 'completed': job.completed, 'total': job.total, 'error': job.error, 'reports': [dict(id=r.id, model=r.model, type=r.test_type, score=r.score, status=r.status, date=r.created_at.isoformat(), evidence=r.evidence) for r in reports]}
+    return {'id': job.id, 'name': job.name, 'status': job.status, 'model': target.get('model', ''), 'type': (target.get('items') or [''])[0], 'protocol': target.get('protocol', ''), 'questionCount': job.settings.get('questionCount'), 'createdAt': job.created_at.isoformat(), 'startedAt': job.started_at.isoformat() if job.started_at else None, 'completed': job.completed, 'total': job.total, 'finishedAt': job.finished_at.isoformat() if job.finished_at else None, 'error': job.error, 'progress': job.settings.get('_progress', {}), 'reports': [dict(id=r.id, model=r.model, type=r.test_type, score=r.score, status=r.status, date=r.created_at.isoformat(), evidence=r.evidence) for r in reports]}
 
 
 @router.get('/reports/{id}/')
 def own_report(id: str, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    from .report_links import report_station
     row = db.get(Report, id)
     if not row or row.owner_id != user.id: raise HTTPException(404, '报告不存在')
-    return dict(id=row.id, model=row.model, type=row.test_type, score=row.score, status=row.status, date=row.created_at.isoformat(), evidence=row.evidence)
+    return dict(id=row.id, model=row.model, type=row.test_type, score=row.score, status=row.status, date=row.created_at.isoformat(), evidence={k: v for k, v in row.evidence.items() if not k.startswith('_')}, station=report_station(db, row))
 
 
 @router.post('/reports/{id}/share/')
 def share_report(id: str, user: User = Depends(require_user), db: Session = Depends(get_db)):
     row = db.scalar(select(Report).where(Report.id == id, Report.owner_id == user.id).with_for_update())
     if not row: raise HTTPException(404, '报告不存在')
-    if row.status != '已通过': raise HTTPException(409, '报告审核通过后才可公开分享')
+    if not row.evidence.get('success') or row.status in ['已拒绝', '已驳回', '已隐藏', '已删除']:
+        raise HTTPException(409, '当前报告没有可分享的有效结果，或已停止公开')
     if not row.share_token: row.share_token = secrets.token_urlsafe(24)
     db.commit()
     return {'url': '/tools/api-check/reports/' + row.id + '/?token=' + row.share_token}
@@ -336,6 +353,7 @@ def cancel_own(id: str, user: User = Depends(require_user), db: Session = Depend
     job = db.scalar(select(Execution).where(Execution.id == id, Execution.owner_id == user.id).with_for_update())
     if not job: raise HTTPException(404, '任务不存在')
     if job.status not in ['queued', 'running']: raise HTTPException(409, '此任务已结束')
+    if job.status == 'queued': job.finished_at = now()
     job.status = 'cancelled'
     job.settings = {k: v for k, v in job.settings.items() if k not in ['ephemeralSecret', 'baseUrl']}
     db.commit()

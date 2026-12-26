@@ -15,6 +15,9 @@
   .catalog-home {
     padding-bottom: 30px;
   }
+  .catalog-directory {
+    scroll-margin-top: 88px;
+  }
   .recent-arrivals {
     display: flex;
     align-items: center;
@@ -36,7 +39,7 @@
   .recent-arrivals-label > span {
     display: block;
     font-size: var(--font-caption);
-    color: #8fa5d6;
+    color: var(--text-soft);
     margin-top: 7px;
   }
   .recent-arrivals-items {
@@ -203,7 +206,7 @@
   .home-test-fields > label > span {
     display: block;
     font-size: var(--font-caption);
-    color: #6683c2;
+    color: var(--text-blue);
     margin-bottom: 9px;
   }
   .home-test-input,
@@ -244,7 +247,7 @@
   .home-key-toggle {
     padding: 6px 0;
     flex-shrink: 0;
-    color: #7993cd;
+    color: var(--text-blue);
     font-size: var(--font-caption);
   }
   .home-test-model > .brand-icon {
@@ -270,7 +273,7 @@
   }
   .home-test-submit > span {
     font-size: var(--font-caption);
-    color: #8fa5d5;
+    color: var(--text-soft);
   }
   .home-test-submit > .btn {
     font-size: var(--font-small);
@@ -288,13 +291,13 @@
     justify-content: space-between;
     gap: 16px;
     font-size: var(--font-caption);
-    color: #8fa5d6;
+    color: var(--text-soft);
     line-height: 1.9;
     margin-top: 10px;
   }
   .home-test-note > a {
     white-space: nowrap;
-    color: #5f7fc6;
+    color: var(--text-blue);
     display: flex;
     align-items: center;
     gap: 6px;
@@ -969,7 +972,7 @@
     display: block;
     font-size: var(--font-caption);
     letter-spacing: 0.2px;
-    color: #8098cd;
+    color: var(--text-blue);
   }
   .provider-cell {
     display: flex;
@@ -1088,7 +1091,7 @@
     gap: 20px;
     font-size: var(--font-caption);
     line-height: 1.9;
-    color: #7791ca;
+    color: var(--text-blue);
     margin-top: 12px;
   }
   .catalog-data-note > a {
@@ -1426,7 +1429,8 @@
     color: var(--accent);
     white-space: nowrap;
   }
-  .catalog-toolbar .catalog-payment {
+  .catalog-toolbar .catalog-payment,
+  .catalog-toolbar .catalog-model {
     flex-shrink: 0;
   }
   .catalog-toolbar .result-controls {
@@ -1540,6 +1544,44 @@
     left: 0;
     right: auto;
   }
+  .catalog-toolbar .catalog-model .filter-panel {
+    left: 0;
+    right: auto;
+    width: min(260px, calc(100vw - 52px));
+    max-height: min(340px, 48vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .catalog-model .filter-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .catalog-model .filter-trigger .filter-name {
+    max-width: 125px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .catalog-model .filter-option .filter-name {
+    overflow-wrap: anywhere;
+  }
+  .catalog-model .filter-model-mark,
+  .catalog-model .filter-caret,
+  .catalog-model .filter-option > svg {
+    flex: none;
+  }
+  .catalog-model .filter-model-mark {
+    display: grid;
+    place-items: center;
+    width: 17px;
+    height: 17px;
+  }
+  .catalog-model .filter-model-icon {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
   .catalog-toolbar .filter-menu.open .filter-panel {
     display: grid;
     gap: 3px;
@@ -1611,7 +1653,11 @@
     .catalog-toolbar .catalog-payment {
       flex: 1 1 150px;
     }
-    .catalog-toolbar .catalog-payment .filter-trigger {
+    .catalog-toolbar .catalog-model {
+      flex: 1 1 145px;
+    }
+    .catalog-toolbar .catalog-payment .filter-trigger,
+    .catalog-toolbar .catalog-model .filter-trigger {
       width: 100%;
       justify-content: space-between;
     }

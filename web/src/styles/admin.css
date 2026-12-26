@@ -816,8 +816,8 @@
   border-radius: 6px;
 }
 .admin-dialog {
-  width: min(780px, calc(100vw - 32px));
-  max-height: calc(100dvh - 50px);
+  width: min(780px, calc(100vw / var(--ui-scale, 1) - 32px));
+  max-height: calc(100dvh / var(--ui-scale, 1) - 50px);
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 17px;
@@ -871,7 +871,7 @@
   display: contents;
 }
 .admin-dialog.compact {
-  width: min(460px, calc(100vw - 32px));
+  width: min(460px, calc(100vw / var(--ui-scale, 1) - 32px));
 }
 .admin-dialog > header {
   display: flex;
@@ -890,11 +890,11 @@
 }
 .admin-dialog-body {
   padding: 25px 27px;
-  max-height: calc(100dvh - 215px);
+  max-height: calc(100dvh / var(--ui-scale, 1) - 215px);
   overflow: auto;
   overscroll-behavior: contain;
 }
-.admin-dialog footer {
+.admin-dialog > footer {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
@@ -1256,7 +1256,7 @@
     padding: 20px;
     max-height: calc(100dvh - 215px);
   }
-  .admin-dialog footer {
+  .admin-dialog > footer {
     padding: 15px 20px;
   }
   .admin-form-grid {
@@ -1343,4 +1343,16 @@
 }
 .analytics-funnel small {
   color: var(--muted);
+}
+
+.workspace-section-links {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.workspace-datetime {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 8px;
 }

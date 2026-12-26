@@ -32,7 +32,12 @@ def allowed_query(db, user, m, action='read'):
     if m['key'] == 'publishers': query = query.join(Role, Role.id == User.role_id).where(Role.surface == 'publisher')
     if model is Record:
         query = query.where(Record.module == key)
+        if key == 'placements':
+            from .advertising_service import LABELS
+            query = query.where(Record.data['code'].as_string().in_(list(LABELS)))
         if key == 'station-notices': query = query.where(Record.status != '已删除')
+        if key == 'free-resources': query = query.where(Record.status != '已删除')
+        if m.get('resourceKind'): query = query.where(Record.data['resourceKind'].as_string() == m['resourceKind'])
         if scope_own and m['key'] not in ['p-store']:
             query = query.where(Record.owner_id == user.id)
         if m['key'] == 'adreview': query = query.where(Record.status == '待审核')
@@ -56,7 +61,21 @@ def get_entity(db, user, m, id, action='view'):
 
 def serialize(db, row):
     if isinstance(row, Record):
+        if row.module == 'lottery-rounds':
+            from .lottery import admin_round
+            return admin_round(row)
         data = record_json(row)
+        if row.module == 'free-resources':
+            from .free_resources import KINDS
+            data['resourceKindLabel'] = KINDS.get(row.data.get('resourceKind'), '未分类')
+        if row.module in ['candy-questions', 'test-prompts']:
+            data['outputLimitLabel'] = '无上限' if data.get('maxTokens') == 0 else '继承默认' if data.get('maxTokens') in [None, ''] else str(data['maxTokens']) + ' tokens'
+        if row.module == 'rewards':
+            from .reward_delivery import available_code_count
+            data = {k: v for k, v in data.items() if not k.startswith('_') and k not in ['codes', 'codeExpires']}
+            data['availableCodes'] = available_code_count(db, row.id)
+            if row.data.get('deliveryMode') == '自动发码':
+                data['stock'] = data['availableCodes'] // max(1, int(row.data.get('codesPerRedemption') or 1))
         if row.module in ['probe-accounts', 'station-source-accounts', 'reward-codes', 'fingerprint-baselines', 'station-sync-tasks', 'station-sync-runs', 'station-notices', 'stations', 'seo-inspection-tasks', 'seo-inspection-runs']:
             data = {k: v for k, v in data.items() if not k.startswith('_') and k not in ['password', 'managementToken', 'codes']}
         if row.module in ['probe-accounts', 'station-source-accounts']:
@@ -77,7 +96,7 @@ def serialize(db, row):
     if isinstance(row, Role):
         return dict(id=row.id, name=row.name, code=row.code, surface=row.surface, scope=row.scope, permissions=row.permissions, description=row.description, protected=row.protected, status='启用' if row.enabled else '停用', members=db.scalar(select(func.count()).select_from(User).where(User.role_id == row.id)))
     if isinstance(row, Execution):
-        return dict(id=row.id, name=row.name, status=row.status, station='', progress=f'{row.completed} / {row.total}', updated=row.created_at.isoformat(), error=row.error, planId=row.plan_id, targets=[{k: v for k, v in t.items() if k not in ['secret']} for t in row.targets], settings={k: v for k, v in row.settings.items() if k != 'ephemeralSecret'})
+        return dict(id=row.id, name=row.name, status=row.status, station=' / '.join(dict.fromkeys(s.name for t in row.targets if t.get('station') and (s := db.get(Record, t['station'])) and s.module == 'stations')), progress=f'{row.completed} / {row.total}', updated=row.created_at.isoformat(), error=row.error, planId=row.plan_id, targets=[{k: v for k, v in t.items() if k in ['keyId', 'model', 'protocol', 'items', 'station']} for t in row.targets], settings={k: v for k, v in row.settings.items() if k in ['timeout', 'retries', 'concurrency', 'publishPolicy', 'questionCount', 'autoProtocol']})
     if isinstance(row, Report):
         return dict(id=row.id, name=row.model, modelId=row.model, station=row.station_id, type=row.test_type, score=row.score, status=row.status, visibility=row.visibility, updated=row.created_at.isoformat(), evidence=row.evidence, executionId=row.execution_id, shareUrl=f'/tools/api-check/reports/{row.id}/?token={row.share_token}' if row.share_token else None)
     if isinstance(row, AuditLog):
@@ -108,7 +127,7 @@ def context(db, user):
             if field['key'] in ['station', 'stationId']:
                 field['source'] = 'stations'
                 field['options'] = []
-            if field.get('key') == 'category':
+            if field.get('key') == 'category' and m['key'] != 'candy-questions':
                 field['source'] = 'categories'
             if field.get('key') == 'placement':
                 field['source'] = 'placements'
@@ -120,8 +139,13 @@ def context(db, user):
         modules.append(value)
     modules.sort(key=lambda m: m.get('sort') or 0)
     choices = {}
+    if any(m['key'] == 'pricing-model-aliases' for m in modules) and 'platform.model-directory.read' in role.permissions:
+        choices['model-directory'] = [dict(id=r.id, name=f"{r.name} · {r.data.get('modelId', '')}")
+            for r in db.scalars(select(Record).where(Record.module == 'model-directory', Record.status == '已发布').order_by(Record.name))]
     for key in ['stations', 'categories', 'placements']:
         choices[key] = [dict(id=r.id, name=r.name, slug=r.slug, **({'status': r.status} if key == 'placements' else {})) for r in db.scalars(select(Record).where(Record.module == key))]
+    from .advertising_service import LABELS
+    choices['placements'] = [r for r in choices['placements'] if r['slug'] in LABELS]
     if role.surface == 'platform':
         choices['roles'] = [dict(id=r.id, name=r.name) for r in db.scalars(select(Role))]
         choices['publishers'] = [dict(id=u.id, name=u.name) for u in db.scalars(select(User).join(Role, Role.id == User.role_id).where(Role.surface == 'publisher'))]
@@ -138,6 +162,7 @@ def context(db, user):
 def validate_values(db, m, values, existing=None):
     data = {**(existing.data if isinstance(existing, Record) else {}), **values}
     allowed = {f['key'] for f in m['fields']} | {'version', 'name', 'status', 'slug', 'categories', 'reviewNote', 'visibility'}
+    if m.get('resourceKind'): allowed |= {'resourceKind'}
     unknown = set(values) - allowed
     if unknown:
         raise HTTPException(422, '不支持的字段：' + ', '.join(sorted(unknown)))
@@ -150,7 +175,7 @@ def validate_values(db, m, values, existing=None):
         kind = field.get('type', 'text')
         if kind in ['multiselect', 'bindings', 'permissions'] and not isinstance(value, list):
             raise HTTPException(422, field['label'] + '需要列表')
-        if isinstance(value, str) and len(value) > (100100 if m['key'] == 'reward-codes' and field['key'] == 'codes' else 50000 if kind == 'editor' else 5000 if kind == 'textarea' else 1000):
+        if isinstance(value, str) and len(value) > (100100 if m['key'] in ['reward-codes', 'rewards'] and field['key'] == 'codes' else 50000 if kind == 'editor' else 5000 if kind == 'textarea' else 1000):
             raise HTTPException(422, field['label'] + '内容过长')
         if kind == 'email':
             try: validate_email(str(value), check_deliverability=False)
@@ -168,6 +193,21 @@ def validate_values(db, m, values, existing=None):
                 raise HTTPException(422, field['label'] + '包含无效选项')
     if data.get('start') and data.get('end') and data['end'] < data['start']:
         raise HTTPException(422, '结束日期不能早于开始日期')
+    if m['key'] == 'stations':
+        rank = data.get('rank')
+        if rank not in [None, '']:
+            try:
+                number = float(rank)
+                if isinstance(rank, bool) or not number.is_integer() or not 1 <= number <= 1000000:
+                    raise ValueError()
+            except (TypeError, ValueError, OverflowError):
+                raise HTTPException(422, '列表排序需要1到1000000之间的整数')
+            data['rank'] = int(number)
+        if data.get('listBenefit') is not None and not isinstance(data['listBenefit'], str):
+            raise HTTPException(422, '列表福利文案需要文本')
+        if len(str(data.get('listBenefit') or '')) > 80:
+            raise HTTPException(422, '列表福利文案最多80字')
+        if isinstance(data.get('listBenefit'), str): data['listBenefit'] = data['listBenefit'].strip()
     if m['key'] in ['stations', 'categories', 'articles', 'models', 'resources']:
         if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', data.get('slug', '')):
             raise HTTPException(422, '页面标识需要小写英文、数字和连字符')
@@ -201,7 +241,12 @@ def save_user(db, user, m, values, row=None):
     verified = values.get('verified', '已核验' if row.profile.get('verified') else '未核验') == '已核验'
     row.profile = {**row.profile, **{k: values[k] for k in ['department', 'contact', 'domain'] if k in values}, 'verified': verified, **({'publisherVerified': values.get('verified') == '已认证'} if m['key'] == 'publishers' else {})}
     if verified and row.invited_by and row.invited_by != row.id:
-        award(db, row.invited_by, 'invite:' + row.id, '有效邀请核验通过', 50)
+        from .points_rules import reward
+        credited = reward(db, row.invited_by, 'invite', 'invite:' + row.id, '有效邀请核验通过')
+        if credited:
+            from .notifications import notify
+            notify(db, row.invited_by, 'invite:' + row.id, '邀请奖励已到账',
+                   f'你邀请的好友已通过核验，本次获得 {credited} 积分。', '/account/invitations/')
     if role.surface == 'publisher' and not db.scalar(select(Record).where(Record.module == 'publisher-profile', Record.owner_id == row.id)):
         db.add(Record(module='publisher-profile', owner_id=row.id, name=row.name, status='启用', data={'name': row.name, 'email': row.email}))
     if password:
@@ -234,15 +279,38 @@ def save_role(db, user, m, values, row=None):
 
 
 def save_record(db, user, m, values, row=None):
+    old_status = row.status if row else None
     action = 'edit' if row else 'create'
     role = check_permission(db, user, m, action)
     data = validate_values(db, m, values, row)
     if row and 'version' in values and row.version != values['version']:
         raise HTTPException(409, '记录已被其他人修改，请刷新后再编辑')
     key = store(m)
+    if m.get('resourceKind'):
+        if 'resourceKind' in values and values['resourceKind'] != m['resourceKind']: raise HTTPException(422, '请使用对应的独立管理入口')
+        data['resourceKind'] = m['resourceKind']
+    if key == 'lottery-rounds':
+        from .lottery import validate_round
+        validate_round(data, row)
+    if key in ['candy-questions', 'test-prompts']:
+        from .test_content import validate_content
+        validate_content(db, key, data, row)
+    if key == 'points-rules':
+        if row and 'slug' in values and values['slug'] != row.slug: raise HTTPException(422, '内置任务标识不能修改')
+        try:
+            points = data.get('points')
+            if isinstance(points, bool) or not float(points).is_integer() or not 0 <= float(points) <= 1000000: raise ValueError()
+            data['points'] = int(float(points))
+        except (TypeError, ValueError): raise HTTPException(422, '奖励积分需为 0–1000000 的整数')
     if key == 'collection-tasks':
         from .collection import validate_task
         validate_task(data)
+    if key == 'free-resources':
+        from .free_resources import validate
+        validate(data)
+        if row:
+            changed = {k for k, v in values.items() if k != 'version' and v != {'name': row.name, 'status': row.status}.get(k, row.data.get(k))}
+            data['_manualFields'] = sorted(set(row.data.get('_manualFields', [])) | changed)
     if key == 'seo-inspection-tasks':
         from .seo_inspection import validate_task
         validate_task(db, data, row)
@@ -266,7 +334,7 @@ def save_record(db, user, m, values, row=None):
         if 'stationId' in changed: raise HTTPException(409, '采集公告不能更换所属站点，请新建公告')
         data['_manualFields'] = sorted(set(row.data.get('_manualFields', [])) | changed)
     if key in ['model-directory', 'model-packages']:
-        data['_manualFields'] = sorted(set(data.get('_manualFields', [])) | (set(values) & {'name', 'summary', 'status'}))
+        data['_manualFields'] = sorted(set(data.get('_manualFields', [])) | (set(values) & {'name', 'summary', 'status', 'lifecycle', 'comparisonVisibility'}))
     if key == 'model-suggestions':
         model_id = data.get('name', '')
         if not isinstance(model_id, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._/:@+\-]{0,159}', model_id):
@@ -279,6 +347,11 @@ def save_record(db, user, m, values, row=None):
         if db.scalar(select(Record.id).where(Record.module == key, Record.slug == model_id, Record.id != (row.id if row else ''))):
             raise HTTPException(409, '该模型 ID 已存在，请编辑已有记录')
         data.update(slug=model_id, sort=int(sort))
+    if key == 'pricing-model-aliases':
+        from .pricing_models import validate_mapping
+        get_entity(db, user, MODULES['stations'], data.get('station'), 'read')
+        get_entity(db, user, MODULES['model-directory'], data.get('standardModel'), 'read')
+        validate_mapping(db, data, row)
     if key == 'menus':
         target = MODULES.get(data.get('module'))
         if not target: raise HTTPException(422, '请选择有效功能模块')
@@ -298,14 +371,13 @@ def save_record(db, user, m, values, row=None):
         from .fingerprint import validate_baseline
         validate_baseline(db, data, row)
         check_permission(db, user, MODULES['test-keys'], 'read')
+    if key in ['rewards', 'site-announcement']:
+        from .marketing import validate
+        validate(data, 'announcement' if key == 'site-announcement' else 'reward')
     if key == 'rewards':
-        for field in ['cost', 'stock', 'dailyLimit']:
-            number = float(data.get(field) or (1 if field == 'dailyLimit' else 0))
-            if not number.is_integer() or number < (1 if field in ['cost', 'dailyLimit'] else 0):
-                raise HTTPException(422, '积分、库存和限兑次数需要有效整数')
-            data[field] = int(number)
         if data.get('deliveryMode') == '自动发码':
-            data['stock'] = sum(int(r.data.get('available') or 0) for r in db.scalars(select(Record).where(Record.module == 'reward-codes')) if r.data.get('rewardId') == (row.id if row else '') and (not r.data.get('expires') or r.data['expires'] >= now().date().isoformat()))
+            from .reward_delivery import available_code_count
+            data['stock'] = available_code_count(db, row.id) // data['codesPerRedemption'] if row else 0
     if key == 'analytics-funnels':
         from .analytics_details import validate_funnel
         validate_funnel(data)
@@ -329,21 +401,15 @@ def save_record(db, user, m, values, row=None):
         from .testing import validate_target
         validate_target(data.get('baseUrl', ''))
     if key == 'campaigns':
-        if data.get('placement'):
-            placement = db.get(Record, data['placement'])
-            if not placement or placement.module != 'placements' or placement.status != '可投放': raise HTTPException(422, '请选择可投放广告位')
+        from .advertising_service import validate as validate_ad
         if role.surface == 'publisher':
             if row and row.status not in ['草稿', '已驳回', '已暂停', '待审核']:
                 raise HTTPException(409, '投放中或已结束广告不能直接修改，请联系平台')
             data.pop('ownerId', None)
             data['status'] = '草稿' if data.get('status') == '草稿' else '待审核'
-        if data.get('status') == '投放中':
-            if not row or row.status not in ['已通过', '投放中', '已暂停']:
-                raise HTTPException(409, '广告需先通过审核')
-            orders = db.scalars(select(Record).where(Record.module == 'orders', Record.status == '已支付'))
-            if not any(o.data.get('campaignId') == row.id for o in orders): raise HTTPException(409, '广告订单尚未确认付款')
         if data.get('status') == '已通过' and (not row or row.status != '已通过'):
             raise HTTPException(409, '请通过审核操作确认广告')
+        data = validate_ad(db, data, row.id if row else None, reserve=data.get('status') in ['已通过', '投放中'])
     if key == 'orders':
         if not row: raise HTTPException(409, '订单由审核通过的广告生成')
         if any(k not in ['note', 'version'] and v != ({'name': row.name, 'status': row.status}.get(k, row.data.get(k))) for k, v in values.items()):
@@ -353,7 +419,7 @@ def save_record(db, user, m, values, row=None):
         if data.get('status') == '已取消':
             award(db, row.owner_id, 'refund:' + row.id, '兑换取消返还：' + row.name, int(row.data['cost']))
             reward = db.scalar(select(Record).where(Record.id == row.data['rewardId']).with_for_update())
-            if reward: reward.data = {**reward.data, 'stock': reward.data.get('stock', 0) + 1}
+            if reward and row.data.get('stockMode') != '不限量': reward.data = {**reward.data, 'stock': reward.data.get('stock', 0) + 1}
     old_slug = row.slug if row else None
     if not row:
         row = Record(module=key, name=str(data.get('name', m['title'])), owner_id=user.id)
@@ -416,8 +482,39 @@ def save_record(db, user, m, values, row=None):
             if source_pricing:
                 source_pricing.slug = row.slug
                 source_pricing.data = {**source_pricing.data, 'station': row.slug, 'stationId': row.id}
+    previous_data = dict(row.data)
     row.data = data
+    if key == 'rewards':
+        codes, expires = data.pop('codes', ''), data.pop('codeExpires', '')
+        if codes:
+            check_permission(db, user, MODULES['reward-codes'], 'create')
+            check_permission(db, user, MODULES['rewards'], 'edit')
+            from .reward_delivery import import_codes
+            batch = Record(module='reward-codes', name=row.name + ' · 追加库存', owner_id=user.id, status='可发放')
+            db.add(batch)
+            db.flush()
+            batch.data = import_codes(db, row.id, codes, batch, expires)
+            batch.data['status'] = '可发放'
+        row.data = {**row.data}
     row.version += 1
+    from .notifications import notify, queue_benefits, queue_broadcast
+    if key == 'stations' and row.status == '已收录' and data.get('promo') and data.get('promo') != previous_data.get('promo'):
+        queue_benefits(db, row)
+    if key in ['station-notices', 'articles'] and row.status == '已发布' and data.get('type') in ['优惠活动', '活动资讯'] and (old_status != '已发布' or any(data.get(k) != previous_data.get(k) for k in ['body', 'summary', 'start', 'end'])):
+        if key == 'station-notices':
+            station = db.get(Record, data.get('stationId'))
+            if station and station.module == 'stations':
+                queue_broadcast(db, 'activity:' + row.id + ':' + str(row.version), row.name,
+                    data.get('body', ''), '/stations/' + station.slug + '/', data.get('start'), data.get('end'))
+        else:
+            queue_broadcast(db, 'activity:' + row.id + ':' + str(row.version), row.name,
+                data.get('summary') or data.get('body', ''), '/articles/' + row.slug + '/', data.get('published'))
+    if key == 'redemptions' and row.owner_id and row.status in ['已发放', '已取消'] and row.status != old_status:
+        notify(db, row.owner_id, 'redemption:' + row.id + ':' + row.status, '积分兑换状态更新',
+               row.name + '：' + row.status + '。' + data.get('fulfillment', ''), '/account/points/')
+    if key in ['submissions', 'reviews'] and row.owner_id and old_status and old_status != row.status:
+        notify(db, row.owner_id, key + ':' + row.id + ':' + row.status + ':' + str(row.version),
+               '申请处理进度更新', row.name + '：' + row.status, '/account/submissions/')
     enqueue_invalidation(db, key, row.slug)
     return row
 
@@ -425,8 +522,20 @@ def save_record(db, user, m, values, row=None):
 def mutate(db, user, m, action, id=None, values=None):
     values = values or {}
     check_permission(db, user, m, action)
+    if m['key'] == 'lottery-rounds' and db.bind.dialect.name == 'sqlite':
+        from sqlalchemy import text
+        db.execute(text('BEGIN IMMEDIATE'))
     row = get_entity(db, user, m, id, action) if id else None
     key = store(m)
+    if key == 'lottery-rounds' and action in ['draw', 'cancel']:
+        from .lottery import settle
+        settle(db, row, cancel=action == 'cancel')
+        db.flush()
+        audit(db, user, action, m, row.id)
+        return row
+    if key == 'lottery-rounds' and action == 'delete':
+        from .lottery import entries
+        if entries(db, row.id): raise HTTPException(409, '已有报名记录，不能删除；请取消轮次并退回积分，保留历史')
     if key == 'translations':
         from .localization import translation_action
         row = translation_action(db, row, action, values)
@@ -453,9 +562,9 @@ def mutate(db, user, m, action, id=None, values=None):
                 if db.scalar(running): raise HTTPException(409, '站点采集正在排队或执行，请完成后再删除')
                 if key == 'stations' and db.scalar(select(Record.id).where(Record.module == 'station-sync-tasks', Record.data['station'].as_string() == row.id)):
                     raise HTTPException(409, '请先删除该站点的公告与渠道采集配置')
-            if isinstance(row, Record) and key == 'station-notices' and row.data.get('_stationSync'):
+            if isinstance(row, Record) and ((key == 'station-notices' and row.data.get('_stationSync')) or (key == 'free-resources' and row.data.get('source'))):
                 # A source tombstone prevents the next sync from recreating a deleted notice.
-                row.data = {**row.data, '_sourceDeleted': True, '_manualFields': sorted(set(row.data.get('_manualFields', [])) | {'status'})}
+                row.data = {**row.data, 'status': '已删除', '_sourceDeleted': True, '_manualFields': sorted(set(row.data.get('_manualFields', [])) | {'status'})}
                 row.status = '已删除'
                 enqueue_invalidation(db, key)
                 audit(db, user, action, m, row.id)
@@ -485,9 +594,13 @@ def mutate(db, user, m, action, id=None, values=None):
     elif action in ['approve', 'reject']:
         if not isinstance(row, (Record, Report)) or row.status not in ['待审核', '已驳回']:
             raise HTTPException(409, '当前状态不支持审核')
+        if action == 'approve' and key == 'campaigns':
+            from .advertising_service import validate as validate_ad
+            row.data = validate_ad(db, {**row.data, 'name': row.name}, row.id)
         row.status = '已通过' if action == 'approve' else '已驳回'
         if isinstance(row, Report):
             row.visibility = '公开可见' if action == 'approve' else '内部可见'
+            row.evidence = {**row.evidence, '_review': {'note': str(values.get('reviewNote', ''))[:2000], 'operator': user.id, 'at': now().isoformat(), 'action': action}}
         else:
             row.data = {**row.data, 'reviewNote': str(values.get('reviewNote', ''))[:2000]}
             if action == 'approve' and key == 'submissions':
@@ -499,9 +612,18 @@ def mutate(db, user, m, action, id=None, values=None):
                     db.add(station)
                     db.flush()
                     row.data = {**row.data, 'publishedStationId': station.id}
-                    if row.owner_id: award(db, row.owner_id, 'contribution:' + row.id, '贡献站点审核通过', 20)
+                    if row.owner_id:
+                        from .points_rules import reward
+                        reward(db, row.owner_id, 'contribute', 'contribution:' + row.id, '贡献站点审核通过')
             if action == 'approve' and key == 'reviews' and row.owner_id:
-                award(db, row.owner_id, 'review:' + row.id, '点评审核通过', 8)
+                from .points_rules import reward
+                reward(db, row.owner_id, 'review', 'review:' + row.id, '点评审核通过')
+            if key in ['submissions', 'reviews'] and row.owner_id:
+                from .notifications import notify
+                notify(db, row.owner_id, key + ':' + row.id + ':' + row.status + ':' + str(row.version),
+                       '收录申请审核结果' if key == 'submissions' else '点评审核结果',
+                       row.name + '：' + row.status + '。' + row.data.get('reviewNote', ''),
+                       '/account/submissions/' if key == 'submissions' else '/account/settings/')
             if action == 'approve' and key == 'campaigns' and row.owner_id:
                 db.add(Record(module='messages', name='广告审核通过', owner_id=row.owner_id, status='未读', data={'body': row.name + ' 已通过审核，支付确认后安排投放。'}))
         enqueue_invalidation(db, key)
@@ -534,9 +656,17 @@ def mutate(db, user, m, action, id=None, values=None):
         from .collection import queue_collection
         queued = queue_collection(db, row, user.id)
         row.data = {**row.data, 'lastQueuedRun': queued.id}
+    elif action == 'retry' and key == 'mail-outbox':
+        if row.status not in ['发送失败', '重试中']: raise HTTPException(409, '当前邮件不需要重试')
+        row.status = '待发送'
+        row.data = {**row.data, 'attempts': 0, 'nextAttempt': now().isoformat(), 'error': ''}
+        row.version += 1
     elif action in ['run', 'retry', 'cancel']:
         from .testing import execution_action
         row = execution_action(db, user, m, row, action)
+    elif action in ['pause', 'resume'] and key == 'campaigns':
+        from .advertising import toggle
+        toggle(db, user, row, action)
     elif action == 'pause':
         if isinstance(row, Record):
             if key == 'model-suggestions':

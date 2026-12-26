@@ -9,9 +9,9 @@ export function EmailVerification({ locale = "zh-CN" }: { locale?: string }) {
   const [busy, setBusy] = useState(false);
   const [next, setNext] = useState(0);
   const en = locale === "en";
-  if (!user) return null;
+  if (!user || user.profile.emailVerified) return null;
   return (
-    <section className="container email-verification">
+    <section className="member-email-verification">
       <h2>{en ? "Verify your email" : "邮箱归属验证"}</h2>
       <p>
         {user.email} ·{" "}
@@ -42,7 +42,7 @@ export function EmailVerification({ locale = "zh-CN" }: { locale?: string }) {
             }
           }}
         >
-          <label>
+          <label className="member-field">
             {en ? "Verification code" : "邮箱验证码"}
             <input
               name="code"

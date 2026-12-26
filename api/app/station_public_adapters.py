@@ -11,8 +11,8 @@ from bs4 import BeautifulSoup
 from .channel_history import observation
 from .models import now
 
-NOTICE_ADAPTERS = ['RightCode', 'PackyCode 公告', '犀速 AI 公告页', 'OnlineOrNot', '302.AI']
-STATUS_ADAPTERS = ['RightCode 模型可用性', 'OnlineOrNot']
+NOTICE_ADAPTERS = ['RightCode', 'PackyCode 公告', '犀速 AI 公告页', 'OnlineOrNot', '302.AI', 'AuraLink 公告']
+STATUS_ADAPTERS = ['RightCode 模型可用性', 'OnlineOrNot', 'AuraLink 服务监控']
 
 
 def epoch(value):
@@ -33,7 +33,14 @@ def notice(identity, title, body, source, published=''):
 def public_notices(client, cfg):
     adapter, base = cfg['sourceAdapter'], cfg['sourceBaseUrl']
     output = []
-    if adapter == 'RightCode':
+    if adapter == 'AuraLink 公告':
+        items = client.get(base + '/customer-api/updates').get('updates')
+        if not isinstance(items, list) or len(items) > 500: raise ValueError('AuraLink 公告列表格式无效')
+        for item in items:
+            if not isinstance(item, dict) or not item.get('id'): raise ValueError('公告缺少来源标识')
+            if item.get('published') not in [1, True]: continue
+            output.append(notice('auralink:' + str(item['id']), item.get('title'), item.get('body') or '', base + '/updates', epoch(item.get('updated') or item.get('created'))))
+    elif adapter == 'RightCode':
         raw = client.get(base + '/configs').get('public.notice')
         if not isinstance(raw, str): raise ValueError('RightCode 公告配置格式已变化')
         data = json.loads(raw) if raw else {}
@@ -103,6 +110,8 @@ def snapshot(cfg, rows, models=None):
 
 def public_channels(client, cfg):
     if cfg['statusAdapter'] == 'RightCode 模型可用性': return right_channels(client, cfg)
+    if cfg['statusAdapter'] == 'AuraLink 服务监控':
+        return aura_channels(client, cfg)
     base = cfg.get('statusPageUrl') or cfg['sourceBaseUrl']
     raw = client.text(base)
     # Read the literal public component records only; never eval SSR scripts.
@@ -120,6 +129,32 @@ def public_channels(client, cfg):
                      'status': state, 'reportedStatus': state, 'heartbeatAt': '',
                      'note': '公开状态页快照，来源未提供心跳时间'})
     return snapshot(cfg, rows)
+
+
+def aura_channels(client, cfg):
+    from .station_sources import plain, stamp
+    from .station_source_adapters import number
+    data = client.get(cfg['sourceBaseUrl'] + '/customer-api/service-status')
+    items = data.get('components')
+    if not isinstance(items, list) or len(items) > 200: raise ValueError('AuraLink 监测组件格式无效')
+    states = {'ok': '正常', 'degraded': '性能下降', 'error': '异常', 'down': '异常', 'unknown': '未知'}
+    seconds = number(data.get('sample_interval_seconds'), low=1, high=86400)
+    rows = []
+    for item in items:
+        if not isinstance(item, dict) or not item.get('id'): raise ValueError('AuraLink 监测组件缺少标识')
+        history = item.get('history', [])
+        if not isinstance(history, list) or len(history) > 2000: raise ValueError('AuraLink 监测历史格式无效')
+        points = [point for check in history if isinstance(check, dict)
+                  if (point := observation(epoch(check.get('checked_at')), states.get(check.get('state'), '未知'), seconds=seconds))]
+        at = epoch(item.get('checked_at'))
+        instant = stamp(at)
+        fresh = instant is not None and -60 <= now().replace(tzinfo=timezone.utc).timestamp() - instant.timestamp() <= 900
+        state = states.get(item.get('state'), '未知')
+        rows.append({'id': 'auralink:' + str(item['id']), 'name': plain(str(item.get('title') or item['id']), 180),
+                     'group': '服务依赖监测', 'heartbeatAt': at, 'history': points, 'reportedStatus': state,
+                     'status': state if fresh else '未核验', 'latencyMs': number(item.get('latency_ms')),
+                     'note': '站方服务依赖检查，不代表模型请求成功率'})
+    return {**snapshot(cfg, rows), 'sourceUrl': cfg['sourceBaseUrl'] + '/status', 'heartbeatMaxAgeSeconds': 900}
 
 
 def right_channels(client, cfg):

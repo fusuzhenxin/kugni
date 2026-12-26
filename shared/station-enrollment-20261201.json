@@ -1,0 +1,555 @@
+[
+  {
+    "slug": "sicoding",
+    "domain": "https://sicoding.ai",
+    "name": "Sicoding",
+    "registerUrl": "https://sicoding.ai/",
+    "sourceConsole": "https://sicoding.ai",
+    "loginAdapter": "New API",
+    "summary": "Sicoding 汇集 GPT、Claude、Gemini、Grok 与图像模型，提供统一的 API 接入入口。开发者可在模型广场选择型号及分组，配合控制台管理密钥和用量，适合编程助手与应用开发。",
+    "englishSummary": "Sicoding provides a shared API entry point for GPT, Claude, Gemini, Grok and image models, with model groups, keys and usage managed in its console.",
+    "models": [
+      "GPT",
+      "Claude",
+      "Gemini",
+      "Grok",
+      "生图"
+    ],
+    "referenceUrl": "https://www.veridrop.cn/",
+    "sourceDate": "2026-12-01",
+    "logo": "/uploads/station-sicoding-8e110332c2a5.webp",
+    "logoSource": "https://sicoding.ai/sicoding-icon-20261016.png",
+    "englishName": "Sicoding",
+    "payments": [
+      "支付宝",
+      "对公转账"
+    ],
+    "sourcePayments": [
+      "支付宝",
+      "对公转账"
+    ],
+    "invoice": "支持",
+    "sourceInvoice": "参考资料标注支持，办理条件需向站方确认",
+    "refund": "按条件支持",
+    "sourceRefund": "支持无理由退款"
+  },
+  {
+    "slug": "novaapi",
+    "domain": "https://novaapi.ai",
+    "name": "NovaAPI",
+    "registerUrl": "https://novaapi.ai/sign-up?aff=7eSg",
+    "sourceConsole": "https://novaapi.ai",
+    "loginAdapter": "New API",
+    "summary": "NovaAPI（Novabridge）提供多厂商模型聚合接口，公开目录涵盖 GPT、Claude、Gemini 及部分国产模型。可在同一控制台查看分组报价和调用记录，接入时需根据所选模型确认协议与权限。",
+    "englishSummary": "NovaAPI, also branded Novabridge, aggregates models from multiple vendors. Its console provides model groups, pricing and usage records for application integration.",
+    "models": [
+      "GPT",
+      "Claude",
+      "Gemini",
+      "Kimi",
+      "MiniMax",
+      "GLM"
+    ],
+    "referenceUrl": "https://www.veridrop.cn/",
+    "sourceDate": "2026-12-01",
+    "logo": "/uploads/station-novaapi-375bb7a227ae.webp",
+    "logoSource": "https://pic.imgdd.cc/i/033rfOX4v4gnbe0UEjyNsl.png",
+    "englishName": "NovaAPI",
+    "payments": [
+      "USDT"
+    ],
+    "sourcePayments": [
+      "usdt",
+      "国内"
+    ],
+    "invoice": "未确认",
+    "sourceInvoice": "未确认",
+    "refund": "未确认",
+    "sourceRefund": "未确认"
+  },
+  {
+    "slug": "yomi-api",
+    "domain": "https://yomiapi.com",
+    "name": "Yomi API",
+    "registerUrl": "https://yomiapi.com/",
+    "sourceConsole": "https://console.yomiapi.com",
+    "loginAdapter": "Yomi API",
+    "summary": "Yomi API 将多家大模型服务集中到统一接口，面向应用开发和团队协作提供模型接入。官网、控制台和 API 使用独立入口，可查看 GPT、Claude、Gemini、Grok、Kimi 与 DeepSeek 等系列的分组及计费信息。",
+    "englishSummary": "Yomi API brings multiple model providers into a shared API service. Separate website, console and API endpoints provide access to model groups and billing details.",
+    "models": [
+      "GPT",
+      "Claude",
+      "Gemini",
+      "Grok",
+      "Kimi",
+      "DeepSeek"
+    ],
+    "referenceUrl": "https://www.veridrop.cn/",
+    "sourceDate": "2026-12-01",
+    "logo": "/uploads/station-yomi-api-50ecc944aa3d.webp",
+    "logoSource": "https://www.veridrop.cn/media/stations/900043-yomiapi-com.png",
+    "englishName": "Yomi API",
+    "payments": [],
+    "sourcePayments": [],
+    "invoice": "支持",
+    "sourceInvoice": "参考资料标注支持，办理条件需向站方确认",
+    "refund": "未确认",
+    "sourceRefund": "未确认"
+  },
+  {
+    "slug": "auralink",
+    "domain": "https://auralink.top",
+    "name": "AuraLink",
+    "registerUrl": "https://auralink.top/",
+    "sourceConsole": "https://auralink.top",
+    "loginAdapter": "AuraLink",
+    "summary": "AuraLink 同时提供文本对话、代码辅助、图像与视频模型接口，模型市场按系列和价格分组组织。站内公开公告、模型说明及服务依赖监测，便于接入前了解可用接口和维护变更。",
+    "englishSummary": "AuraLink offers text, coding, image and video model APIs. Its public catalog includes model groups, integration details, announcements and service dependency monitoring.",
+    "models": [
+      "GPT",
+      "Claude",
+      "Gemini",
+      "DeepSeek",
+      "Grok",
+      "Kimi"
+    ],
+    "referenceUrl": "https://www.veridrop.cn/",
+    "sourceDate": "2026-12-01",
+    "logo": "/uploads/station-auralink-8cdd06ebf130.webp",
+    "logoSource": "https://www.veridrop.cn/media/stations/900047-auralink-top.png",
+    "englishName": "AuraLink",
+    "payments": [
+      "支付宝",
+      "微信"
+    ],
+    "sourcePayments": [
+      "支付宝",
+      "微信"
+    ],
+    "invoice": "未确认",
+    "sourceInvoice": "未确认",
+    "refund": "不支持",
+    "sourceRefund": "未确认"
+  },
+  {
+    "slug": "xingyi",
+    "domain": "https://xingyi888.com",
+    "name": "兴一 XINGYI",
+    "registerUrl": "https://xingyi888.com/register?aff=KKDNZ9LF9V2J",
+    "sourceConsole": "https://xingyi888.com",
+    "loginAdapter": "Sub2API",
+    "summary": "兴一 XINGYI 提供 GPT、Claude、Gemini、Grok 与 DeepSeek 等模型的 API 接入。公开页面可查看模型与分组，登录后可管理密钥、用量及渠道监控，适合为开发工具和业务应用配置模型服务。",
+    "englishSummary": "XINGYI provides API access to GPT, Claude, Gemini, Grok and DeepSeek. Its console manages keys, usage and channel monitoring alongside public model information.",
+    "models": [
+      "GPT",
+      "Claude",
+      "Gemini",
+      "Grok",
+      "DeepSeek"
+    ],
+    "referenceUrl": "https://www.veridrop.cn/",
+    "sourceDate": "2026-12-01",
+    "logo": "/uploads/station-xingyi-ef6fb08d65ff.webp",
+    "logoSource": "https://xingyi888.com/xingyi-logo.png",
+    "monitorMode": "v1",
+    "englishName": "XINGYI",
+    "payments": [
+      "支付宝",
+      "微信",
+      "对公转账"
+    ],
+    "sourcePayments": [
+      "支付宝",
+      "微信",
+      "对公转账"
+    ],
+    "invoice": "支持",
+    "sourceInvoice": "参考资料标注支持，办理条件需向站方确认",
+    "refund": "不支持",
+    "sourceRefund": "未确认"
+  },
+  {
+    "slug": "hubway",
+    "domain": "https://z.hubway.cc",
+    "name": "HUBWAY",
+    "registerUrl": "https://z.hubway.cc/register?aff=6GA5TD6SDK6J",
+    "sourceConsole": "https://z.hubway.cc",
+    "loginAdapter": "Sub2API",
+    "summary": "HUBWAY 是多模型 API 网关，支持通过控制台管理 GPT、Claude、Gemini 和 Kimi 等系列的调用。本站保留 z.hubway.cc 作为主要注册入口，渠道监控、模型分组和实际授权需以登录后的页面为准。",
+    "englishSummary": "HUBWAY is a multi-model API gateway with a console for model access, keys and usage. The primary registration entry is z.hubway.cc; channel access depends on account permissions.",
+    "models": [
+      "GPT",
+      "Claude",
+      "Gemini",
+      "Kimi"
+    ],
+    "referenceUrl": "https://www.veridrop.cn/",
+    "sourceDate": "2026-12-01",
+    "logo": "/uploads/station-hubway-0d88f11d7577.webp",
+    "logoSource": "https://www.veridrop.cn/media/stations/2475-z-hubway-cc.png",
+    "monitorMode": "v1",
+    "englishName": "HUBWAY",
+    "payments": [],
+    "sourcePayments": [],
+    "invoice": "未确认",
+    "sourceInvoice": "未确认",
+    "refund": "未确认",
+    "sourceRefund": "未确认"
+  },
+  {
+    "slug": "fengdu",
+    "domain": "https://fengdu.online",
+    "name": "风度中转站",
+    "registerUrl": "https://fengdu.online/register?aff=5MSP33V9PC48",
+    "sourceConsole": "https://fengdu.online",
+    "loginAdapter": "Sub2API",
+    "summary": "风度中转站提供面向开发与科研场景的模型 API，主要服务包含 GPT、Claude 相关分组。控制台提供密钥和用量管理，并设有渠道监控入口；不同分组的使用范围与计费条件请在接入前核对。",
+    "englishSummary": "Fengdu provides model APIs for development and research, including GPT and Claude groups. Its console includes key management, usage records and channel monitoring.",
+    "models": [
+      "GPT",
+      "Claude"
+    ],
+    "referenceUrl": "https://www.veridrop.cn/",
+    "sourceDate": "2026-12-01",
+    "logo": "/uploads/station-fengdu-2171c5b2a7df.webp",
+    "logoSource": "https://fengdu.online/logo.svg",
+    "monitorMode": "v2",
+    "englishName": "Fengdu",
+    "payments": [
+      "支付宝"
+    ],
+    "sourcePayments": [
+      "alipay"
+    ],
+    "invoice": "支持",
+    "sourceInvoice": "参考资料标注支持，办理条件需向站方确认",
+    "refund": "按条件支持",
+    "sourceRefund": "支持，具体条件以站方规则为准"
+  },
+  {
+    "slug": "openox",
+    "domain": "https://openox.tech",
+    "name": "OpenOx",
+    "registerUrl": "https://openox.tech/register?ref=modoetool",
+    "sourceConsole": "https://openox.tech",
+    "loginAdapter": "OpenOx",
+    "summary": "OpenOx 为开发者集中提供多模型 API 接入、密钥管理和用量查看，公开页面包含模型价格、使用文档与站点公告。适合在应用或编程工具中配置模型服务，具体可用型号、订阅与按量规则以当前目录为准。",
+    "englishSummary": "OpenOx combines multi-model API access with keys, usage records, public pricing, documentation and announcements. Available models and billing options are listed in its current catalog.",
+    "models": [
+      "GPT",
+      "Claude",
+      "Grok",
+      "DeepSeek",
+      "Kimi",
+      "GLM",
+      "视频"
+    ],
+    "referenceUrl": "https://www.veridrop.cn/",
+    "sourceDate": "2026-12-01",
+    "logo": "/uploads/station-openox-0921121c9138.webp",
+    "logoSource": "https://www.veridrop.cn/media/stations/2028-openox-tech.png",
+    "englishName": "OpenOx",
+    "payments": [
+      "支付宝"
+    ],
+    "sourcePayments": [
+      "alipay"
+    ],
+    "invoice": "未确认",
+    "sourceInvoice": "未确认",
+    "refund": "未确认",
+    "sourceRefund": "未确认"
+  },
+  {
+    "slug": "yyapi",
+    "domain": "https://www.yyapi.cloud",
+    "name": "云影 API",
+    "registerUrl": "https://www.yyapi.cloud/sign-up?aff=jeu9",
+    "sourceConsole": "https://www.yyapi.cloud",
+    "loginAdapter": "New API",
+    "summary": "云影 API（YYAPI）提供文本、图像与视频等模型接口，公开目录覆盖 GPT、Claude、Gemini 和多种国产模型。站点设有接入文档及独立图像入口，可结合模型报价和公告选择适合的调用方式。",
+    "englishSummary": "YYAPI offers text, image and video model APIs, including GPT, Claude, Gemini and Chinese model families. Documentation and a dedicated image interface support different integration workflows.",
+    "models": [
+      "视频",
+      "GLM",
+      "Claude",
+      "Gemini",
+      "生图",
+      "GPT",
+      "DeepSeek",
+      "Grok",
+      "Qwen",
+      "Kimi"
+    ],
+    "referenceUrl": "https://www.veridrop.cn/",
+    "sourceDate": "2026-12-01",
+    "logo": "/uploads/station-yyapi-59307ce45f86.webp",
+    "logoSource": "https://www.veridrop.cn/media/stations/1977-yyapi-cloud.png",
+    "englishName": "YYAPI",
+    "payments": [
+      "支付宝"
+    ],
+    "sourcePayments": [
+      "alipay"
+    ],
+    "invoice": "未确认",
+    "sourceInvoice": "未确认",
+    "refund": "未确认",
+    "sourceRefund": "未确认"
+  },
+  {
+    "slug": "hajimi",
+    "domain": "https://hajimi.men",
+    "name": "哈吉米 API",
+    "registerUrl": "https://hajimi.men/sign-up?aff=uOMU",
+    "sourceConsole": "https://hajimi.men",
+    "loginAdapter": "New API",
+    "summary": "哈吉米 API 聚合 GPT、Claude、Gemini、Grok 与多种国产模型，提供模型广场及接入文档。开发者可按客户端所需协议配置接口与密钥，并在控制台核对分组价格、用量和最新公告。",
+    "englishSummary": "Hajimi API aggregates GPT, Claude, Gemini, Grok and Chinese model families. Its model catalog, documentation and console provide pricing groups, usage records and announcements.",
+    "models": [
+      "GPT",
+      "Claude",
+      "Gemini",
+      "Grok",
+      "DeepSeek",
+      "GLM",
+      "Kimi"
+    ],
+    "referenceUrl": "https://www.veridrop.cn/",
+    "sourceDate": "2026-12-01",
+    "logo": "/uploads/station-hajimi-49467666b3c9.webp",
+    "logoSource": "https://raw.githubusercontent.com/wangxiangbin1998-bot/hajimi-docs/main/logo-cat.png",
+    "englishName": "Hajimi API",
+    "payments": [
+      "支付宝",
+      "微信"
+    ],
+    "sourcePayments": [
+      "支付宝",
+      "微信"
+    ],
+    "invoice": "支持",
+    "sourceInvoice": "参考资料标注支持，办理条件需向站方确认",
+    "refund": "按条件支持",
+    "sourceRefund": "True"
+  },
+  {
+    "slug": "oranexa",
+    "domain": "https://api.oranexa.top",
+    "name": "橘-API",
+    "registerUrl": "https://api.oranexa.top/",
+    "sourceConsole": "https://api.oranexa.top",
+    "loginAdapter": "Sub2API",
+    "summary": "橘-API（Oranexa）提供多模型 API 网关，接口入口包含 OpenAI 对话、Responses 与 Anthropic Messages 等路径。控制台提供账号及渠道监控设置，接入前应核对模型列表、密钥权限和当前分组。",
+    "englishSummary": "Oranexa is a model API gateway exposing OpenAI chat, Responses and Anthropic Messages endpoints. Its console provides account access and channel monitoring.",
+    "models": [],
+    "referenceUrl": "https://api.oranexa.top",
+    "sourceDate": "2026-12-01",
+    "logo": "/uploads/station-oranexa-191662d99bac.webp",
+    "logoSource": "https://api.oranexa.top/logo.svg",
+    "monitorMode": "v1",
+    "englishName": "Oranexa",
+    "payments": [],
+    "sourcePayments": [],
+    "invoice": "未确认",
+    "sourceInvoice": "未确认",
+    "refund": "未确认",
+    "sourceRefund": "未确认"
+  },
+  {
+    "slug": "ezapi",
+    "domain": "https://ezapi.site",
+    "name": "EzAPI",
+    "registerUrl": "https://ezapi.site/",
+    "sourceConsole": "https://ezapi.site",
+    "loginAdapter": "New API",
+    "summary": "EzAPI 提供 GPT、Claude、Gemini、Grok 与图像模型的聚合调用入口，使用分组倍率组织计费。站点提供公开模型页和文档，使用前可在控制台核对可用分组、密钥权限及活动公告。",
+    "englishSummary": "EzAPI aggregates GPT, Claude, Gemini, Grok and image models with group-based pricing. Public model information and documentation complement its account console.",
+    "models": [
+      "GPT",
+      "Claude",
+      "Gemini",
+      "Grok",
+      "生图"
+    ],
+    "referenceUrl": "https://www.veridrop.cn/",
+    "sourceDate": "2026-12-01",
+    "logo": "/uploads/station-ezapi-672d66c1657a.webp",
+    "logoSource": "https://ezapi.site/assets/logo.png",
+    "englishName": "EzAPI",
+    "payments": [],
+    "sourcePayments": [],
+    "invoice": "未确认",
+    "sourceInvoice": "未确认",
+    "refund": "未确认",
+    "sourceRefund": "未确认"
+  },
+  {
+    "slug": "sidrune",
+    "domain": "https://cn.sidrune.ai",
+    "name": "Sidrune AI",
+    "registerUrl": "https://cn.sidrune.ai/",
+    "sourceConsole": "https://cn.sidrune.ai",
+    "loginAdapter": "Sub2API",
+    "summary": "Sidrune AI 为开发者与团队提供多线路模型 API，中文站设有模型广场、分组报价和登录后的渠道监控。可按模型系列与线路选择接入方案，并通过控制台管理密钥和实际用量。",
+    "englishSummary": "Sidrune AI provides multi-route model APIs for developers and teams. Its Chinese site offers model groups, pricing and authenticated channel monitoring, with key and usage management.",
+    "models": [
+      "GPT",
+      "Claude",
+      "Gemini",
+      "Grok",
+      "DeepSeek",
+      "Qwen",
+      "GLM",
+      "Kimi",
+      "生图"
+    ],
+    "referenceUrl": "https://www.veridrop.cn/",
+    "sourceDate": "2026-12-01",
+    "logo": "/uploads/station-sidrune-87abebbebfb3.webp",
+    "logoSource": "https://www.veridrop.cn/media/stations/843-sidrune-ai.png",
+    "monitorMode": "v1",
+    "englishName": "Sidrune AI",
+    "payments": [
+      "对公转账"
+    ],
+    "sourcePayments": [
+      "corp"
+    ],
+    "invoice": "支持",
+    "sourceInvoice": "参考资料标注支持，办理条件需向站方确认",
+    "refund": "未确认",
+    "sourceRefund": "以官网政策为准"
+  },
+  {
+    "slug": "beiluo-api",
+    "domain": "https://beiluoxi.xyz",
+    "name": "北洛API",
+    "registerUrl": "https://beiluoxi.xyz/",
+    "sourceConsole": "https://beiluoxi.xyz",
+    "loginAdapter": "Sub2API",
+    "summary": "北洛API 提供 GPT、Claude、Gemini、Grok 及国产模型的 API 接入，并包含图像生成相关服务。平台通过多个分组区分调用方案，提供帮助文档、账号管理与渠道监测入口。",
+    "englishSummary": "Beiluo API provides access to GPT, Claude, Gemini, Grok, Chinese model families and image generation. Multiple groups, help pages and channel monitoring support API integration.",
+    "models": [
+      "GPT",
+      "Claude",
+      "Gemini",
+      "Grok",
+      "国产模型",
+      "生图"
+    ],
+    "referenceUrl": "https://www.veridrop.cn/",
+    "sourceDate": "2026-12-01",
+    "logo": "/uploads/station-beiluo-api-aaa1068fdc0f.webp",
+    "logoSource": "https://beiluoxi.xyz/api/v1/settings/public",
+    "monitorMode": "v1",
+    "englishName": "Beiluo API",
+    "payments": [
+      "支付宝",
+      "微信",
+      "USDT"
+    ],
+    "sourcePayments": [
+      "alipay",
+      "wechat",
+      "usdt"
+    ],
+    "invoice": "支持",
+    "sourceInvoice": "参考资料标注支持，办理条件需向站方确认",
+    "refund": "按条件支持",
+    "sourceRefund": "True"
+  },
+  {
+    "slug": "xisu-ai",
+    "domain": "https://www.xisu.ai",
+    "name": "犀速AI",
+    "registerUrl": "https://www.xisu.ai/",
+    "sourceConsole": "https://www.xisu.ai",
+    "loginAdapter": null,
+    "summary": "犀速AI 提供 GPT、Claude、Gemini 与 Grok 等模型的统一 API 接入，并提供 OpenAI 和 Anthropic 格式的调用说明。官网包含接入文档、模型核验说明和公告页面，充值与退款条件需以站方当前规则为准。",
+    "englishSummary": "Xisu AI provides a shared API entry point for GPT, Claude, Gemini and Grok, with OpenAI and Anthropic integration guides, model verification notes and announcements.",
+    "models": [
+      "Claude",
+      "GPT",
+      "Gemini",
+      "Grok",
+      "生图"
+    ],
+    "referenceUrl": "https://www.veridrop.cn/",
+    "sourceDate": "2026-12-01",
+    "logo": "/uploads/station-xisu-ai-fb398fa017b0.webp",
+    "logoSource": "https://www.veridrop.cn/media/stations/900039-xisu-ai.png",
+    "previousSummaryHash": "3db2d4537ea49104a978f8dea216ef3e0e7e616d931946d8635bfcba8a9e268a",
+    "englishName": "Xisu AI",
+    "payments": [
+      "支付宝",
+      "微信"
+    ],
+    "sourcePayments": [
+      "alipay",
+      "wechat"
+    ],
+    "invoice": "未确认",
+    "sourceInvoice": "未确认",
+    "refund": "未确认",
+    "sourceRefund": "非平台原因不退。模型掺假、重复扣费等核实后可退。"
+  },
+  {
+    "slug": "sublyx",
+    "domain": "https://sublyx.org",
+    "name": "Sublyx",
+    "registerUrl": "https://api.sublyx.org/",
+    "sourceConsole": "https://api.sublyx.org",
+    "loginAdapter": "Sub2API",
+    "summary": "Sublyx 面向独立开发者、内容创作者和团队，提供多模型 API 聚合与图像生成服务。官网介绍使用场景，API 控制台单独承载模型、密钥和渠道监测，适合编程工具、智能体及自动化流程接入。",
+    "englishSummary": "Sublyx offers aggregated model APIs and image generation for developers, creators and teams. A separate API console manages models, keys and channel monitoring for coding, agents and automation.",
+    "models": [
+      "GPT",
+      "Claude",
+      "Gemini",
+      "Grok",
+      "生图"
+    ],
+    "referenceUrl": "https://www.veridrop.cn/",
+    "sourceDate": "2026-12-01",
+    "logo": "/uploads/station-sublyx-83fc6fa0a0be.webp",
+    "logoSource": "https://api.sublyx.org/api/v1/settings/public",
+    "monitorMode": "v1",
+    "englishName": "Sublyx",
+    "payments": [
+      "支付宝",
+      "微信"
+    ],
+    "sourcePayments": [
+      "alipay",
+      "wechat"
+    ],
+    "invoice": "支持",
+    "sourceInvoice": "参考资料标注支持，办理条件需向站方确认",
+    "refund": "按条件支持",
+    "sourceRefund": "True"
+  },
+  {
+    "slug": "safeapi",
+    "domain": "https://safeapi.vip",
+    "name": "Safe API",
+    "registerUrl": "https://safeapi.vip/",
+    "sourceConsole": "https://safeapi.vip",
+    "loginAdapter": "Sub2API",
+    "summary": "Safe API（safeapi.vip）提供带账号控制台的 AI API 网关，公开站点设置中提供渠道监控能力。可在登录后查看账号获准使用的模型、分组和公告，并核对各接口的实际权限与使用规则。",
+    "englishSummary": "Safe API at safeapi.vip is an AI API gateway with an account console and channel monitoring. Model groups, announcements and permissions are available according to the signed-in account.",
+    "models": [],
+    "referenceUrl": "https://safeapi.vip",
+    "sourceDate": "2026-12-01",
+    "logo": "/uploads/station-safeapi-cc94b6c98733.webp",
+    "logoSource": "https://safeapi.vip/api/v1/settings/public",
+    "monitorMode": "v2",
+    "englishName": "Safe API",
+    "payments": [],
+    "sourcePayments": [],
+    "invoice": "未确认",
+    "sourceInvoice": "未确认",
+    "refund": "未确认",
+    "sourceRefund": "未确认"
+  }
+]

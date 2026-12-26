@@ -18,14 +18,14 @@ test("specific model pages include searchable providers and usable detail links 
   ).length;
   expect(exactCount).toBeGreaterThan(0);
   const providers = page.locator("#model-providers");
-  await expect(providers.locator("tbody tr")).toHaveCount(exactCount);
+  await expect(providers.locator("tbody tr")).toHaveCount(Math.min(20, exactCount));
   await expect(providers).toContainText("按已收录的具体型号匹配");
   const verifiedName = (await providers
-    .locator(".table-name .table-sub")
+    .locator(".table-name > span")
     .first()
     .textContent())!.trim();
   const verifiedLink = await providers
-    .locator(".table-name")
+    .locator("[data-station-detail]")
     .first()
     .getAttribute("href");
   await providers
@@ -34,14 +34,14 @@ test("specific model pages include searchable providers and usable detail links 
   await providers.getByRole("button", { name: "搜索", exact: true }).click();
   await expect(providers.locator("tbody tr")).toHaveCount(1);
   await expect(providers.locator(".table-name")).toContainText(verifiedName);
-  await providers.locator(".table-name").click();
+  await providers.locator("[data-station-detail]").click();
   await expect(page).toHaveURL("http://127.0.0.1:3001" + verifiedLink);
   const plain = await browser.newContext({ javaScriptEnabled: false });
   try {
     const p = await plain.newPage();
     await p.goto("http://127.0.0.1:3001" + model);
     await expect(p.locator("#model-providers tbody tr")).toHaveCount(
-      exactCount,
+      Math.min(20, exactCount),
     );
     await expect(p.locator(".catalog-model-more")).not.toHaveAttribute("open");
     await p.locator(".catalog-model-more > summary").click();

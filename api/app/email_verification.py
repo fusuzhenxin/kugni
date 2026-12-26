@@ -2,9 +2,7 @@
 import hmac
 import hashlib
 import secrets
-import smtplib
 from datetime import timedelta
-from email.message import EmailMessage
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
@@ -24,21 +22,8 @@ def code_digest(email, code):
 
 
 def deliver_code(email, code):
-    cfg = settings()
-    if not cfg.smtp_host or not cfg.smtp_from:
-        raise HTTPException(503, '邮件服务尚未配置，请管理员配置 SMTP 后再验证邮箱')
-    message = EmailMessage()
-    message['Subject'], message['From'], message['To'] = 'KUGNI 邮箱验证码', cfg.smtp_from, email
-    message.set_content(f'你的邮箱验证码为：{code}\n10 分钟内有效，请勿向他人提供。若非本人操作，请忽略。')
-    try:
-        smtp_class = smtplib.SMTP_SSL if cfg.smtp_port == 465 else smtplib.SMTP
-        with smtp_class(cfg.smtp_host, cfg.smtp_port, timeout=20) as server:
-            if cfg.smtp_port != 465: server.starttls()
-            if cfg.smtp_user:
-                server.login(cfg.smtp_user, cfg.smtp_password)
-            server.send_message(message)
-    except (OSError, smtplib.SMTPException):
-        raise HTTPException(503, '验证码邮件发送失败，请稍后重试或联系管理员')
+    from .mailer import send_mail
+    send_mail(email, 'KUGNI 邮箱验证码', f'你的邮箱验证码为：{code}\n10 分钟内有效，请勿向他人提供。若非本人操作，请忽略。')
 
 
 class CodeRequest(BaseModel):

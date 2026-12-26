@@ -170,6 +170,21 @@ class AnalyticsEvent(Base):
     previous_path: Mapped[str] = mapped_column(String(500), default='')
     country: Mapped[str] = mapped_column(String(80), default='未知')
     region: Mapped[str] = mapped_column(String(100), default='未知')
+    attribution: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class AdTrafficEvent(Base):
+    __tablename__ = 'ad_traffic_events'
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    campaign_id: Mapped[str | None] = mapped_column(ForeignKey('records.id', ondelete='SET NULL'), nullable=True, index=True)
+    station_id: Mapped[str] = mapped_column(String(64), default='')
+    kind: Mapped[str] = mapped_column(String(24), index=True)
+    position: Mapped[str] = mapped_column(String(32), default='', index=True)
+    path: Mapped[str] = mapped_column(String(500))
+    page_visit: Mapped[str] = mapped_column(String(64))
+    visitor: Mapped[str] = mapped_column(String(64))
+    traffic_type: Mapped[str] = mapped_column(String(24), default='human', index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
 
 
 class VisitorSession(Base):
@@ -179,6 +194,7 @@ class VisitorSession(Base):
     entry_path: Mapped[str] = mapped_column(String(500))
     last_path: Mapped[str] = mapped_column(String(500))
     last_seen: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
+    attribution: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
 
 

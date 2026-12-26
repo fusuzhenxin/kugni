@@ -202,10 +202,17 @@ export function collectModelChoices(payload) {
 
 export function renderModelField(
   choices,
-  { id, value = "", label = "目标模型" },
+  {
+    id,
+    value = "",
+    label = "目标模型",
+    hint = "",
+    allowCustom = true,
+    placeholder = "",
+  },
 ) {
   const listId = id + "-options";
-  return `<div class="public-model-field" data-model-field><span class="public-model-mark" data-model-mark>${modelBrandIcon(value)}</span><input id="${escape(id)}" name="model" data-model-picker required value="${escape(value)}" list="${listId}" placeholder="搜索或填写模型 ID" aria-label="${escape(label)}" maxlength="300" autocomplete="off" spellcheck="false"><datalist id="${listId}">${choices.map((m) => `<option value="${escape(m.id)}" data-brand="${escape(m.brand)}" label="${escape(m.label)}"></option>`).join("")}</datalist></div>`;
+  return `<div class="public-model-field" data-model-field${allowCustom ? "" : ' data-model-restricted="true"'}${hint ? ` data-model-hint="${escape(hint)}"` : ""}><span class="public-model-mark" data-model-mark>${modelBrandIcon(value)}</span><input id="${escape(id)}" name="model" data-model-picker required value="${escape(value)}" list="${listId}" placeholder="${escape(placeholder || (allowCustom ? "搜索或填写模型 ID" : "搜索标准模型名称或 ID"))}" aria-label="${escape(label)}" maxlength="300" autocomplete="off" spellcheck="false"><datalist id="${listId}">${choices.map((m) => `<option value="${escape(m.id)}" data-brand="${escape(m.brand)}"${m.name ? ` data-name="${escape(m.name)}"` : ""} label="${escape(m.label)}"></option>`).join("")}</datalist></div>`;
 }
 
 // Exact IDs preserve variants and dates. Ecosystem matches are kept separate.

@@ -5,6 +5,11 @@
 **/.pytest_cache
 **/.env
 **/.env.local
+**/.env.*
+.git
+runtime-context
+.runtime-context*
+**/*.sqlite*
 **/*.db*
 **/*.log
 web/test-results

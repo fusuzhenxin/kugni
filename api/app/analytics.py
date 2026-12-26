@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from .catalog import module
 from .config import settings
 from .db import get_db
-from .models import AnalyticsEvent, Record, Report, User, VisitorSession, now, uid
+from .models import AdTrafficEvent, AnalyticsEvent, Record, Report, User, VisitorSession, now, uid
 from .security import check_permission, origin_guard, rate_limit, require_user
 from .serialization import record_json
 
@@ -25,12 +25,17 @@ router = APIRouter(tags=['流量与广告'])
 class EventBody(BaseModel):
     id: str = Field(min_length=16, max_length=64, pattern=r'^[a-zA-Z0-9_-]+$')
     visitor: str = Field(min_length=16, max_length=64, pattern=r'^[a-zA-Z0-9_-]+$')
-    kind: str = Field(pattern=r'^(pageview|duration|outbound|impression|adclick|heartbeat)$')
+    kind: str = Field(pattern=r'^(pageview|duration|outbound|impression|adclick|heartbeat|test_start|test_complete)$')
     session: str = Field(default='', max_length=64, pattern=r'^[a-zA-Z0-9_-]*$')
     path: str = Field(max_length=500)
     referrer: str = Field(default='', max_length=2000)
     campaignId: str | None = None
     duration: int = Field(default=0, ge=0, le=3600)
+    utmSource: str = Field(default='',max_length=120)
+    utmMedium: str = Field(default='',max_length=120)
+    utmCampaign: str = Field(default='',max_length=120)
+    utmContent: str = Field(default='',max_length=120)
+    entryPath: str = Field(default='',max_length=500)
 
 
 def visitor_hash(visitor):
@@ -38,8 +43,8 @@ def visitor_hash(visitor):
 
 
 def campaign_active(r):
-    today = now().date().isoformat()
-    return r.module == 'campaigns' and r.status == '投放中' and (not r.data.get('start') or r.data['start'] <= today) and (not r.data.get('end') or r.data['end'] >= today)
+    from .advertising_service import active
+    return active(r)
 
 
 @router.post('/track/events/')
@@ -62,13 +67,15 @@ def event(body: EventBody, request: Request, db: Session = Depends(get_db)):
     if existing:
         return {'ok': True}
     if body.kind in ['impression', 'adclick']:
-        campaign = db.get(Record, body.campaignId) if body.campaignId else None
-        if not campaign or not campaign_active(campaign): raise HTTPException(404, '广告不在投放期')
+        # Advertising attribution now has one entry-level source of truth.
+        return {'ok': True, 'ignored': True}
     session_id = hmac.new(settings().secret_key.encode(), (visitor + ':' + (body.session or body.visitor)).encode(), hashlib.sha256).hexdigest()
     session = db.get(VisitorSession, session_id)
     previous = session.last_path if session else ''
     if not session:
-        session = VisitorSession(id=session_id, visitor=visitor, entry_path=path, last_path=path)
+        from .acquisition import entry
+        attribution=entry(body,path)
+        session = VisitorSession(id=session_id, visitor=visitor, entry_path=attribution['entryPath'], last_path=path,attribution=attribution)
         db.add(session)
     session.last_seen = now()
     if body.kind == 'pageview': session.last_path = path
@@ -79,7 +86,7 @@ def event(body: EventBody, request: Request, db: Session = Depends(get_db)):
     country, region = locate(request)
     ua = request.headers.get('user-agent', '')
     device = 'mobile' if re.search(r'Android|iPhone|Mobile', ua, re.I) else 'desktop'
-    db.add(AnalyticsEvent(id=body.id, kind=body.kind, visitor=visitor, path=path, referrer=urlparse(body.referrer).hostname or '直接访问', device=device, campaign_id=body.campaignId if body.kind in ['impression', 'adclick'] else None, session_id=session_id, previous_path=previous if body.kind == 'pageview' else '', country=country, region=region))
+    db.add(AnalyticsEvent(id=body.id, kind=body.kind, visitor=visitor, path=path, referrer=urlparse(body.referrer).hostname or '直接访问', device=device, campaign_id=body.campaignId if body.kind in ['impression', 'adclick'] else None, session_id=session_id, previous_path=previous if body.kind == 'pageview' else '', country=country, region=region,attribution=dict(session.attribution or {})))
     db.commit()
     return {'ok': True}
 
@@ -117,25 +124,32 @@ def analytics_data(db, user, m, days):
         owned = select(Record.id).where(Record.module == 'campaigns', Record.owner_id == user.id)
         query = query.where(AnalyticsEvent.campaign_id.in_(owned))
     rows = list(db.scalars(query))
+    ad_query = select(AdTrafficEvent).where(AdTrafficEvent.created_at >= now() - timedelta(days=days), AdTrafficEvent.campaign_id.is_not(None))
+    if role.surface == 'publisher' or role.scope == 'own': ad_query = ad_query.where(AdTrafficEvent.campaign_id.in_(owned))
+    ad_rows = list(db.scalars(ad_query))
     pv = sum(r.kind == 'pageview' for r in rows)
     visitors = {r.visitor for r in rows}
-    impressions = sum(r.kind == 'impression' for r in rows)
-    clicks = sum(r.kind == 'adclick' for r in rows)
+    impressions = sum(r.kind == 'impression' for r in rows) + sum(r.kind == 'impression' for r in ad_rows)
+    clicks = sum(r.kind == 'adclick' for r in rows) + sum(r.kind == 'click' for r in ad_rows)
     outbound = sum(r.kind == 'outbound' for r in rows)
     series = []
     for offset in range(days - 1, -1, -1):
         date = (now() - timedelta(days=offset)).date()
         day = [r for r in rows if r.created_at.date() == date]
         series.append(dict(date=date.isoformat(), pageviews=sum(r.kind == 'pageview' for r in day), visitors=len({r.visitor for r in day}), impressions=sum(r.kind == 'impression' for r in day), clicks=sum(r.kind == 'adclick' for r in day)))
+        series[-1]['impressions'] += sum(r.kind == 'impression' and r.created_at.date() == date for r in ad_rows)
+        series[-1]['clicks'] += sum(r.kind == 'click' and r.created_at.date() == date for r in ad_rows)
     sources = Counter(r.referrer for r in rows if r.kind in ['pageview', 'adclick'])
     pages = Counter(r.path for r in rows if r.kind in ['pageview', 'adclick'])
     devices = Counter(r.device for r in rows if r.kind in ['pageview', 'adclick'])
     campaigns = []
-    for campaign_id in {r.campaign_id for r in rows if r.campaign_id}:
+    for campaign_id in {r.campaign_id for r in [*rows, *ad_rows] if r.campaign_id}:
         c = db.get(Record, campaign_id)
         cr = [r for r in rows if r.campaign_id == campaign_id]
         ci = sum(r.kind == 'impression' for r in cr)
         cc = sum(r.kind == 'adclick' for r in cr)
+        ci += sum(r.kind == 'impression' and r.campaign_id == campaign_id for r in ad_rows)
+        cc += sum(r.kind == 'click' and r.campaign_id == campaign_id for r in ad_rows)
         campaigns.append(dict(id=campaign_id, name=c.name if c else '已删除广告', impressions=ci, clicks=cc, ctr=round(cc / ci * 100, 2) if ci else 0))
     return dict(pv=pv, uv=len(visitors), impressions=impressions, clicks=clicks, outbound=outbound, ctr=round(clicks / impressions * 100, 2) if impressions else 0, averageDuration=round(sum(r.duration for r in rows if r.kind == 'pageview') / pv) if pv else 0, series=series, sources=[dict(name=k, value=v) for k, v in sources.most_common(15)], pages=[dict(name=k, value=v) for k, v in pages.most_common(20)], devices=[dict(name=k, value=v) for k, v in devices.items()], campaigns=campaigns, days=days, note='只统计采集到的浏览器事件；UV 按当月匿名访客标识去重，非独立自然人数。地区来自本地 GeoIP，无法识别时显示未知。')
 
@@ -160,5 +174,9 @@ def analytics(key: str, days: int = Query(7, ge=1, le=90), export: bool = False,
         own = role.surface == 'publisher' or role.scope == 'own'
         if own:
             query = query.where(AnalyticsEvent.campaign_id.in_(select(Record.id).where(Record.module == 'campaigns', Record.owner_id == user.id)))
-        data.update(details(db, list(db.scalars(query)), own))
+        events=list(db.scalars(query))
+        data.update(details(db, events, own))
+        if not own:
+            from .acquisition import summarize
+            data['acquisition']=summarize(events)
     return data

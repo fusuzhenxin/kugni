@@ -66,8 +66,9 @@ def test_multi_key_protocols_discovery_queue_reports_and_alert(client, protocol_
         job = db.get(Execution, jid)
         reports = list(db.scalars(select(Report).where(Report.execution_id == jid)))
         assert job.status == 'completed' and job.completed == job.total == 12
-        assert len(reports) == 12 and all(r.evidence['success'] for r in reports)
-        assert all(r.score == 100 for r in reports if r.test_type == '糖果测试')
+        assert len(reports) == 12 and all(r.evidence['success'] for r in reports if r.test_type != '模型指纹')
+        assert all(r.score == 0 for r in reports if r.test_type == '糖果测试')  # OK is not a valid option.
+        assert all(not r.evidence['success'] for r in reports if r.test_type == '模型指纹')  # No valid integers in OK.
         assert all(r.score is None for r in reports if r.test_type == '模型指纹')
         assert all(r.status == '待审核' for r in reports)
         planrow = db.get(Record, plan['id']); planrow.data = {**planrow.data, '_nextRun': '2020-01-01T00:00:00'}; db.commit()
@@ -120,13 +121,22 @@ def test_public_question_count_and_manual_samples(client, protocol_server):
     assert report['evidence']['samples'][0]['answer'] == 'OK'
     assert report['score'] == 0  # The fixture answered OK; never fabricate correct answers.
     assert client.post(API + '/tests/fingerprint-samples/', json={'model': '手动验证', 'answers': ['没有数字']}).status_code == 422
-    result = client.post(API + '/tests/fingerprint-samples/', json={'model': '手动验证', 'answers': ['0,1,2,2,9', '', '3 3']})
+    assert client.post(API + '/tests/fingerprint-samples/', json={'model': '手动验证', 'answers': ['0,1,2,2,9']}).status_code == 422
+    numbers = [1 + index * 73 % 355 for index in range(327)]
+    result = client.post(API + '/tests/fingerprint-samples/', json={'model': '手动验证', 'answers': [','.join(map(str, numbers)), '', '']})
     assert result.status_code == 201
     saved = client.get(f'{API}/tests/reports/{result.json()["id"]}/').json()
     assert saved['evidence']['manual'] is True
-    assert saved['evidence']['samples'][0]['distribution'] == [1, 1, 2, 0, 0, 0, 0, 0, 0, 1]
+    assert saved['evidence']['samples'][0]['numbers'] == numbers
+    assert saved['evidence']['fingerprint']['usedOutputs'] == 1
     assert 'text' not in saved['evidence']['samples'][0]
     assert saved['score'] is None
-    assert client.post(f'{API}/tests/reports/{saved["id"]}/share/').status_code == 409
+    share = client.post(f'{API}/tests/reports/{saved["id"]}/share/')
+    assert share.status_code == 200
+    token = share.json()['url'].split('token=')[1]
+    assert client.get(f'{API}/public/reports/{saved["id"]}/').status_code == 404
+    shared = client.get(f'{API}/public/reports/{saved["id"]}/?token={token}')
+    assert shared.status_code == 200
+    assert 'numbers' not in shared.json()['evidence']['samples'][0]
     history = client.get(API + '/tests/executions/').json()['items']
     assert any(any(p['id'] == saved['id'] for p in row['reports']) for row in history)

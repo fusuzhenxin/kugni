@@ -29,6 +29,7 @@ type StationHealth = {
   finding: { status: string; body: string; sourceUrl: string } | null;
 };
 type Health = {
+  canRefresh?: boolean;
   updatedAt: string;
   summary: {
     stations: number;
@@ -38,6 +39,8 @@ type Health = {
     activeJobs: number;
     runs24h: number;
     successRate24h: number | null;
+    stale?:number;
+    withoutChannels?:number;
   };
   stations: StationHealth[];
   jobs: {
@@ -342,7 +345,7 @@ export function OperationsPanel({
         (filter === "attention"
           ? ["需处理", "部分成功", "需要验证"].includes(row.status)
           : filter === "missing"
-            ? !row.channels
+            ? !row.channels && !row.modelChannels
             : !!row.pricingUpdatedAt)),
   );
   return (
@@ -351,7 +354,7 @@ export function OperationsPanel({
         <Metric
           label="渠道状态覆盖"
           value={`${health.summary.withChannels} / ${health.summary.stations}`}
-          note="区分模型渠道与服务组件"
+          note={`快照过期 ${health.summary.stale || 0} 家 · 无状态数据 ${health.summary.withoutChannels || 0} 家`}
           icon="chart"
         />
         <Metric
@@ -380,6 +383,7 @@ export function OperationsPanel({
             <p>成功采集不代表所有来源都返回模型状态；更新时间使用北京时间。</p>
           </div>
           <div className="ops-actions">
+            {health.canRefresh && <button className="button secondary small" disabled={busy} onClick={async()=>{setBusy(true);try{const r=await send<{queued:number;results:{station:string;status:string;reason?:string}[]}>('/admin/operations/collection-health/refresh-stale/',{});setMessage(`已排队 ${r.queued} 家。`+r.results.filter(r=>r.status==='跳过').map(r=>`${r.station}：${r.reason}`).join('；'));await refresh();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}}>{busy?'正在排队…':'刷新过期来源'}</button>}
             <Link
               className="button secondary small"
               href="/admin/collection/sources/"
@@ -392,6 +396,7 @@ export function OperationsPanel({
           </div>
         </header>
         <div className="ops-filters">
+          {message && <p className="ops-message" role="status">{message}</p>}
           <label className="filter-search">
             <Icon name="search" size={16} />
             <input

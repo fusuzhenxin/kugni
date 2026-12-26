@@ -30,7 +30,7 @@
     border: 1px solid #d1ddff;
     border-radius: 32px;
     background: var(--paper);
-    color: #7289b5;
+    color: #526fa0;
     text-align: left;
     transition:
       border-color 0.18s,
@@ -117,7 +117,7 @@
     gap: 9px;
     font-size: var(--font-caption);
     letter-spacing: 1.2px;
-    color: #788197;
+    color: var(--muted);
   }
   .connection-eyebrow > span {
     width: 17px;
@@ -139,7 +139,7 @@
   .connection-intro-copy > p {
     font-size: var(--font-small);
     line-height: 1.9;
-    color: #7b8294;
+    color: var(--muted);
     margin: 20px auto 0;
     padding: 0 16px;
   }
@@ -398,7 +398,7 @@
   }
   .home-test-example {
     font-size: var(--font-caption);
-    color: #7893ce;
+    color: var(--text-blue);
     padding: 5px 0;
     margin-right: auto;
   }
@@ -548,6 +548,13 @@
   }
 
   /* Keep recent tests within the previous compact card footprint. */
+  .recent-tests-empty {
+    margin: 0;
+    padding: 14px 0 4px;
+    color: var(--muted);
+    font-size: var(--font-small);
+    line-height: 1.7;
+  }
   .catalog-home .recent-tests .recent-test-model {
     display: flex;
     align-items: center;

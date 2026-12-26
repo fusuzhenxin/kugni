@@ -5,6 +5,9 @@ import { createLocalizer, localePath, splitLocale } from "../web/src/presentatio
 test("locale paths preserve queries, assets, endpoints and workspace boundaries", () => {
   assert.deepEqual(splitLocale("/en/models/openai/"), { locale: "en", path: "/models/openai/" });
   assert.equal(localePath("/stations/?model=GPT", "en"), "/en/stations/?model=GPT");
+  assert.equal(localePath("/tools/api-check/?endpoint=https%3A%2F%2Fexample.ai", "en"), "/en/tools/api-check/?endpoint=https%3A%2F%2Fexample.ai");
+  assert.equal(localePath("/en/tools/api-check/?model=gpt-6.1", "en"), "/en/tools/api-check/?model=gpt-6.1");
+  assert.equal(localePath("/favicon.svg?v=1", "en"), "/favicon.svg?v=1");
   assert.equal(localePath("/en/stations/?model=GPT", "zh-CN"), "/stations/?model=GPT");
   for (const path of ["/api/v1/auth/", "/admin/login/", "/publisher/dashboard/", "/favicon.svg", "/assets/icon.png", "https://example.com/", "//example.com/"]) assert.equal(localePath(path, "en"), path);
 });
@@ -26,9 +29,27 @@ test("untranslated and stale sources keep English pages out of the index", () =>
   assert.deepEqual([...l.missing], ["已知句子", "完全未见过的新资料"]);
 });
 
+test("call tooltips translate status while preserving exact source API identifiers", () => {
+  const l = createLocalizer("en");
+  assert.equal(l.text("调用成功 · sd-2.0-原生系列 · 0 ms", true), "Call succeeded · sd-2.0-原生系列 · 0 ms");
+  assert.equal(l.text("调用失败 · 官转seedance-2.5 · 15.5 ms", true), "Call failed · 官转seedance-2.5 · 15.5 ms");
+  assert.equal(l.missing.size, 0);
+  l.text("未审校的新说明", true);
+  assert.ok(l.missing.has("未审校的新说明"));
+});
+
 test("large model pagination translates generated totals without weakening evidence protection", () => {
   const l = createLocalizer("en");
   assert.equal(l.text("第 1 / 41 页 · 每页 12 条", true), "Page 1 of 41 · 12 per page");
   assert.equal(l.text("第 41 页", true), "Page 41");
+  assert.equal(l.missing.size, 0);
+});
+
+test("reward stock and bundle quantities translate while delivered codes remain exact", () => {
+  const l = createLocalizer("en");
+  assert.equal(l.text("剩余 12 份", true), "12 remaining");
+  assert.equal(l.text("每人限兑 2 份", true), "Limit 2 per person");
+  assert.equal(l.text("每份含 3 枚兑换码", true), "3 redemption codes per reward");
+  assert.equal(l.html('<code translate="no">兑换码-原文</code>', true), '<code translate="no">兑换码-原文</code>');
   assert.equal(l.missing.size, 0);
 });

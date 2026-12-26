@@ -37,7 +37,7 @@
     font-size: var(--font-caption);
     font-family: inherit;
     color: inherit;
-    opacity: 0.75;
+    opacity: 1;
   }
   .icon-btn {
     border: 0;
@@ -889,7 +889,7 @@
     padding: 0 3px;
   }
   .test-result.pending {
-    color: #9ba5b5;
+    color: var(--muted);
   }
   .spotlight-card,
   .model-card {
@@ -1699,7 +1699,7 @@
     border-radius: 0;
     min-width: 0;
   }
-  .atlas-detail .atlas-capabilities h3 {
+  .atlas-detail .atlas-capabilities h2 {
     flex-shrink: 0;
     font-size: var(--font-caption);
     font-weight: 500;
@@ -1890,7 +1890,7 @@
       align-items: baseline;
       gap: 12px;
     }
-    .atlas-detail .atlas-capabilities h3 {
+    .atlas-detail .atlas-capabilities h2 {
       font-size: var(--font-caption);
       min-width: 42px;
     }

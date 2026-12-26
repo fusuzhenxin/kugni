@@ -21,13 +21,18 @@ from .station_public_adapters import NOTICE_ADAPTERS, STATUS_ADAPTERS, public_no
 from .station_monitor_adapters import ADAPTERS as MONITOR_ADAPTERS, tuzi_channels, betterstack_channels
 from .station_aruhub_adapter import ADAPTER as ARUHUB_ADAPTER, aruhub_channels
 from .station_fluxlane_adapter import ADAPTER as FLUXLANE_ADAPTER, fluxlane_channels
+from .station_public_history import ADAPTERS as HISTORY_ADAPTERS, relaypulse_channels, muyuan_channels
+from .station_foxcode_public import STATUS_ADAPTER as FOXCODE_STATUS_ADAPTER, channels as foxcode_channels
+from .station_aigocode_catalog import STATUS_ADAPTER as AIGOCODE_STATUS_ADAPTER, catalog_status
+from .station_performance_adapter import ADAPTER as PERFORMANCE_ADAPTER, AUTH_ADAPTER as AUTH_PERFORMANCE_ADAPTER, LEGACY_ADAPTER as LEGACY_PERFORMANCE_ADAPTER, performance_channels
+from .station_partner_status import ADAPTERS as PARTNER_STATUS_ADAPTERS, channels as partner_channels
 
 DATASETS = ['站点公告', '渠道状态', '模型与报价']
-ADAPTERS = ['New API 公开监测', 'Uptime Kuma', 'Statuspage', 'Sub2API 渠道监控', 'Sub2API 聚合监控', *STATUS_ADAPTERS, *MONITOR_ADAPTERS, ARUHUB_ADAPTER, FLUXLANE_ADAPTER]
+ADAPTERS = ['New API 公开监测', 'Uptime Kuma', 'Statuspage', 'Sub2API 渠道监控', 'Sub2API 渠道监控 V3', 'Sub2API 聚合监控', *STATUS_ADAPTERS, *MONITOR_ADAPTERS, ARUHUB_ADAPTER, FLUXLANE_ADAPTER, *HISTORY_ADAPTERS, PERFORMANCE_ADAPTER, AUTH_PERFORMANCE_ADAPTER, LEGACY_PERFORMANCE_ADAPTER, AIGOCODE_STATUS_ADAPTER, FOXCODE_STATUS_ADAPTER, *PARTNER_STATUS_ADAPTERS]
 
 
 def needs_account(cfg):
-    return ('站点公告' in cfg.get('datasets', []) and cfg.get('sourceAdapter') in ['Sub2API', 'Foxcode']) or ('渠道状态' in cfg.get('datasets', []) and cfg.get('statusAdapter', '').startswith('Sub2API '))
+    return ('渠道状态' in cfg.get('datasets', []) and cfg.get('statusAdapter') == AUTH_PERFORMANCE_ADAPTER) or ('站点公告' in cfg.get('datasets', []) and cfg.get('sourceAdapter') in ['Sub2API', 'Foxcode', 'OpenOx']) or ('渠道状态' in cfg.get('datasets', []) and cfg.get('statusAdapter', '').startswith('Sub2API ')) or ('模型与报价' in cfg.get('datasets', []) and cfg.get('pricingAdapter') in ['Sub2API 登录模型广场', 'New API 登录报价'])
 
 
 def account_binding(db, cfg):
@@ -36,10 +41,16 @@ def account_binding(db, cfg):
     if not account or account.module != ACCOUNT_MODULE or account.status != '启用': raise HTTPException(422, '请选择启用的采集登录账号')
     if account.data.get('station') != cfg['station'] or account.data.get('baseUrl') != cfg['sourceBaseUrl']:
         raise HTTPException(422, '采集账号的所属站点和控制台地址必须与任务一致')
-    if '站点公告' in cfg['datasets'] and cfg.get('sourceAdapter') in ['Sub2API', 'Foxcode'] and account.data.get('adapter') != cfg['sourceAdapter']:
+    if '站点公告' in cfg['datasets'] and cfg.get('sourceAdapter') in ['Sub2API', 'Foxcode', 'OpenOx'] and account.data.get('adapter') != cfg['sourceAdapter']:
         raise HTTPException(422, '公告接口与采集账号系统不一致')
     if '渠道状态' in cfg['datasets'] and cfg.get('statusAdapter', '').startswith('Sub2API ') and account.data.get('adapter') != 'Sub2API':
         raise HTTPException(422, 'Sub2API 渠道监控需要对应系统的采集账号')
+    if '渠道状态' in cfg['datasets'] and cfg.get('statusAdapter') == AUTH_PERFORMANCE_ADAPTER and account.data.get('adapter') not in ['New API', 'Yomi API']:
+        raise HTTPException(422, '登录模型性能需要对应系统的 New API 采集账号')
+    if '模型与报价' in cfg['datasets'] and cfg.get('pricingAdapter') == 'Sub2API 登录模型广场' and account.data.get('adapter') != 'Sub2API':
+        raise HTTPException(422, 'Sub2API 登录模型广场需要对应系统的采集账号')
+    if '模型与报价' in cfg['datasets'] and cfg.get('pricingAdapter') == 'New API 登录报价' and account.data.get('adapter') not in ['New API', 'Yomi API']:
+        raise HTTPException(422, 'New API 登录报价需要对应系统的采集账号')
     return account
 
 
@@ -84,7 +95,7 @@ class PublicSource:
         if connection == '配置的采集代理' and not self.proxy: raise HTTPException(422, '服务器尚未配置采集代理')
         self.transport, self.addresses = transport, {}
 
-    def read(self, url, accept):
+    def read(self, url, accept, method='GET'):
         from .station_source_network import StationTLSContext, resolve_source_ip
         for _ in range(3):
             parsed, ip = validate_target(url.split('?', 1)[0])
@@ -97,8 +108,9 @@ class PublicSource:
                        'User-Agent': 'KugniPublicMetadata/1.0 (+https://www.kugni.com)', 'Accept': accept}
             tls = StationTLSContext(parsed.hostname) if self.proxy and parsed.scheme == 'https' else True
             with httpx.Client(timeout=15, trust_env=False, follow_redirects=False, proxy=self.proxy, transport=self.transport, verify=tls) as client:
-                with client.stream('GET', target, headers=headers, extensions={'sni_hostname': parsed.hostname}) as response:
+                with client.stream(method, target, headers=headers, json={} if method == 'POST' else None, extensions={'sni_hostname': parsed.hostname}) as response:
                     if response.is_redirect:
+                        if method != 'GET': raise ValueError('公开价格 POST 接口发生重定向，保留上次资料')
                         url = urljoin(url, response.headers['location'])
                         continue  # Resolve and validate every redirect, including cross-host redirects.
                     if response.headers.get('cf-mitigated') == 'challenge':
@@ -113,6 +125,12 @@ class PublicSource:
 
     def get(self, url):
         data = json.loads(self.read(url, 'application/json'))
+        if not isinstance(data, dict): raise ValueError('来源不是有效 JSON 对象')
+        return data
+
+    def post(self, url):
+        # A fixed, read-only public price endpoint uses POST for list queries.
+        data = json.loads(self.read(url, 'application/json', method='POST'))
         if not isinstance(data, dict): raise ValueError('来源不是有效 JSON 对象')
         return data
 
@@ -131,9 +149,15 @@ def announcements(client, base):
         try:
             data = success(client.get(base + path))
             if path == '/api/notice':
+                # Yomi returns a versioned notice object; classic New API returns text.
+                title, published = '站点公告', ''
+                if isinstance(data, dict):
+                    title = plain(data.get('title') or title)[:80]
+                    published = str(data.get('updated_at') or '')[:60]
+                    data = data.get('content')
                 if not isinstance(data, str): raise ValueError('公告接口格式无效')
                 body = plain(data)
-                sources += [{'identity': 'notice', 'body': body, 'name': '站点公告', 'sourceUrl': base + path}] if body else []
+                sources += [{'identity': 'notice', 'body': body, 'name': title, 'publishedAt': published, 'sourceUrl': base + path}] if body else []
             else:
                 if not isinstance(data, dict): raise ValueError('控制台接口格式无效')
                 if data.get('announcements_enabled') is not False:
@@ -168,6 +192,12 @@ def kuma_paths(url):
 
 def channels(client, cfg):
     adapter, page = cfg.get('statusAdapter', ADAPTERS[0]), cfg.get('statusPageUrl', '')
+    if adapter in PARTNER_STATUS_ADAPTERS: return partner_channels(client, cfg)
+    if adapter == FOXCODE_STATUS_ADAPTER: return foxcode_channels(client, cfg)
+    if adapter == AIGOCODE_STATUS_ADAPTER: return catalog_status(client, cfg)
+    if adapter in [PERFORMANCE_ADAPTER, LEGACY_PERFORMANCE_ADAPTER]: return performance_channels(client, cfg)
+    if adapter == 'AICodeMirror 公开监测': return relaypulse_channels(client, cfg)
+    if adapter == '慕鸢公开状态': return muyuan_channels(client, cfg)
     if adapter == ARUHUB_ADAPTER: return aruhub_channels(client, cfg)
     if adapter == FLUXLANE_ADAPTER: return fluxlane_channels(client, cfg)
     if adapter == '兔子API 模型性能': return tuzi_channels(client, cfg)
@@ -219,7 +249,8 @@ def channels(client, cfg):
         source_url = root
     if len(output) > 200: raise ValueError('渠道数量超过安全上限，请缩小公开监测范围')
     from .station_source_adapters import expiry
-    return {'sourceType': adapter, 'sourceUrl': source_url, 'channels': output, 'collectedAt': now().isoformat(), 'expiresAt': expiry(cfg)}
+    return {'sourceType': adapter, 'sourceUrl': source_url, 'channels': output, 'collectedAt': now().isoformat(), 'expiresAt': expiry(cfg),
+            'historyWarnings': [] if output else ['来源未返回监测项，尚不能确认渠道状态']}
 
 
 def validate_task(db, data, row=None):
@@ -233,12 +264,12 @@ def validate_task(db, data, row=None):
     base = (data.get('sourceBaseUrl') or station.data.get('domain', '')).rstrip('/')
     validate_target(base)
     data['sourceBaseUrl'] = base
-    if data.get('sourceAdapter', 'New API 公开接口') not in ['New API 公开接口', 'Sub2API', 'Foxcode', *NOTICE_ADAPTERS]:
+    if data.get('sourceAdapter', 'New API 公开接口') not in ['New API 公开接口', 'Sub2API', 'Foxcode', 'OpenOx', *NOTICE_ADAPTERS]:
         raise HTTPException(422, '不支持该公告采集接口')
     if '渠道状态' in data['datasets']:
         adapter = data.get('statusAdapter', ADAPTERS[0])
         if adapter not in ADAPTERS: raise HTTPException(422, '不支持该状态来源')
-        if adapter in ['Uptime Kuma', 'Statuspage', 'OnlineOrNot', 'Better Stack 状态页']:
+        if adapter in ['Uptime Kuma', 'Statuspage', 'OnlineOrNot', 'Better Stack 状态页', 'AICodeMirror 公开监测']:
             validate_target(data.get('statusPageUrl') or '')
             if adapter == 'Uptime Kuma': kuma_paths(data['statusPageUrl'])
             elif adapter != 'Better Stack 状态页' and urlparse(data['statusPageUrl']).path not in ['', '/']: raise HTTPException(422, '请填写公开状态站根地址')
@@ -332,6 +363,12 @@ def error_text(exc):
     return str(exc)[:240] if isinstance(exc, ValueError) else safe_error(exc)
 
 
+def monitor_model_ids(pricing, cfg):
+    ids = pricing.get('modelIds') or [r['cells'][0] for r in pricing.get('rows', []) if r.get('cells')]
+    limit = 250 if cfg.get('statusAdapter') == '兔子API 模型性能' else 10000
+    return list(dict.fromkeys(str(value) for value in ids if value))[:limit]
+
+
 def process_sync(job_id, client=None):
     with SessionLocal() as db:
         job = db.get(Record, job_id)
@@ -344,21 +381,23 @@ def process_sync(job_id, client=None):
             db.commit()
             return
         authorize_sync(db, db.get(User, job.owner_id), cfg)
-        if cfg.get('statusAdapter') == '兔子API 模型性能':
+        if cfg.get('statusAdapter') in ['兔子API 模型性能', PERFORMANCE_ADAPTER, AUTH_PERFORMANCE_ADAPTER, LEGACY_PERFORMANCE_ADAPTER]:
             station = db.get(Record, cfg['station'])
             pricing = db.scalar(select(Record).where(Record.module == 'source-pricing', Record.slug == station.slug))
-            cfg['_monitorModelIds'] = list(dict.fromkeys(str(r['cells'][0]) for r in (pricing.data.get('rows', []) if pricing else []) if r.get('cells')))[:250]
+            cfg['_monitorModelIds'] = monitor_model_ids(pricing.data if pricing else {}, cfg)
     client = client or PublicSource(cfg.get('connection', '直连'))
     remote = None
     if needs_account(cfg):
         from .station_source_auth import account_client
         remote = account_client(cfg['sourceAccount'])
     fetched, errors = {}, {}
-    for dataset in cfg['datasets']:
+    for dataset in sorted(cfg['datasets'], key=lambda value: value != '模型与报价'):
         try:
-            if dataset == '站点公告' and cfg.get('sourceAdapter') in ['Sub2API', 'Foxcode']:
+            if dataset == '站点公告' and cfg.get('sourceAdapter') in ['Sub2API', 'Foxcode', 'OpenOx']:
                 from .station_source_adapters import notice_rows
                 fetched[dataset] = notice_rows(remote, cfg)
+            elif dataset == '渠道状态' and cfg.get('statusAdapter') == AUTH_PERFORMANCE_ADAPTER:
+                fetched[dataset] = performance_channels(client, cfg, remote)
             elif dataset == '渠道状态' and cfg.get('statusAdapter', '').startswith('Sub2API '):
                 from .station_source_adapters import channel_rows
                 fetched[dataset] = channel_rows(remote, cfg)
@@ -366,7 +405,9 @@ def process_sync(job_id, client=None):
                 fetched[dataset] = public_notices(client, cfg)
             elif dataset == '模型与报价':
                 from .station_pricing import fetch_pricing
-                fetched[dataset] = fetch_pricing(client, cfg)
+                fetched[dataset] = fetch_pricing(client, cfg, remote)
+                if cfg.get('statusAdapter') in ['兔子API 模型性能', PERFORMANCE_ADAPTER, AUTH_PERFORMANCE_ADAPTER, LEGACY_PERFORMANCE_ADAPTER]:
+                    cfg['_monitorModelIds'] = monitor_model_ids(fetched[dataset], cfg)
             else:
                 fetched[dataset] = announcements(client, cfg['sourceBaseUrl']) if dataset == '站点公告' else channels(client, cfg)
         except (httpx.HTTPError, HTTPException, ValueError, KeyError, TypeError, AttributeError) as exc:
@@ -396,6 +437,11 @@ def process_sync(job_id, client=None):
         if '模型与报价' in fetched:
             from .station_pricing import persist_pricing
             pricing_changes = persist_pricing(db, station, fetched['模型与报价'], task)
+            previous=station.data.get('_channelSnapshot')or{}
+            if previous.get('historyKind')=='configuration'and '渠道状态'not in cfg['datasets']:
+                from .configuration_snapshot import from_catalog
+                configuration=from_catalog(fetched['模型与报价'],cfg['sourceBaseUrl'])
+                if configuration:station.data={**station.data,'_channelSnapshot':configuration}
             warnings += fetched['模型与报价'].get('warnings', [])
             sync_record(db, station)
         state = '部分成功' if (errors or warnings) and fetched else '失败' if errors else '已完成'

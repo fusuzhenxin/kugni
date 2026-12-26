@@ -10,6 +10,8 @@ const sheets = [
   "styles/account.css",
   "styles/tools.css",
   "styles/admin.css",
+  "styles/execution-detail.css",
+  "styles/content-editors.css",
   "styles/workspace-select.css",
   "styles/workspace-login.css",
 ];

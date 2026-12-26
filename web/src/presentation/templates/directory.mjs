@@ -1,4 +1,16 @@
 import {
+  homeWorkbench,
+  stationModelFamilies,
+  stationModelName,
+  stationSupportsModel,
+} from "./home-workbench.mjs";
+import { modelSeriesOverview } from "./model-series.mjs";
+import { stationDetail } from "./station-detail.mjs";
+import { pricingComparison } from "./pricing-comparison.mjs";
+import { stationTestsOverview } from "./station-tests.mjs";
+import { PAGE_SIZES, paginateItems } from "../pagination.mjs";
+import { rankingFor, rankingComparator } from "../station-ranking.mjs";
+import {
   modelBrands,
   modelBrandIcon,
   matchModelProviders,
@@ -100,6 +112,7 @@ export default function create(window) {
     grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     list: '<path d="M4 5h16M4 12h16M4 19h16"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
+    chevron: '<path d="m6 9 6 6 6-6"/>',
     close: '<path d="m6 6 12 12M6 18 18 6"/>',
     globe:
       '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
@@ -220,8 +233,7 @@ export default function create(window) {
   icons.brain =
     '<path d="M12 5a3 3 0 0 0-5-2 3 3 0 0 0-3 4 4 4 0 0 0-1 7 4 4 0 0 0 4 6 3 3 0 0 0 5 1V5Zm0 0a3 3 0 0 1 5-2 3 3 0 0 1 3 4 4 4 0 0 1 1 7 4 4 0 0 1-4 6 3 3 0 0 1-5 1M7 8l2 2m-4 5h3m9-7-2 2m4 5h-3"/>';
 
-  const testingStatus = () =>
-    `<div class="testing-status" aria-label="中转检测待检测，降智检测待检测"><div class="test-status-row relay-status"><span class="test-type">${icon("shield")}<span>中转</span></span><span class="test-result pending"><i></i>待检测</span></div><div class="test-status-row capability-status"><span class="test-type">${icon("brain")}<span>降智</span></span><span class="test-result pending"><i></i>待检测</span></div></div>`;
+  const testingStatus = (station) => stationTestsOverview(station, esc);
 
   const paymentIcons = (s) =>
     s.payments.length
@@ -237,10 +249,10 @@ export default function create(window) {
   const button = (text, action, value = "", cls = "btn") =>
     `<button type="button" class="${cls}" data-action="${action}" data-value="${esc(value)}">${text}</button>`;
 
-  const brand = `<a class="brand" href="#/" aria-label="KUGNI 首页"><span class="brand-mark" aria-hidden="true"><img src="favicon.svg" alt="" width="36" height="36"></span><span class="brand-word">UGNI</span></a>`;
+  const brand = `<a class="brand" href="#/" aria-label="UGNI · KUGNI"><span class="brand-mark" aria-hidden="true"><img src="favicon.svg" alt="" width="36" height="36"></span><span class="brand-word">UGNI</span></a>`;
 
-  const empty = (title, desc, link = "#/", label = "去发现站点") =>
-    `<div class="empty">${icon("search")}<h3>${title}</h3><p>${desc}</p><a class="btn light small" href="${link}">${label} ${icon("arrow")}</a></div>`;
+  const empty = (title, desc, link = "#/", label = "去发现站点", action = "") =>
+    `<div class="empty">${icon("search")}<h2>${title}</h2><p>${desc}</p>${action ? button(label + " " + icon("arrow"), action, "", "btn light small") : `<a class="btn light small" href="${link}">${label} ${icon("arrow")}</a>`}</div>`;
 
   const notice = (text) =>
     `<div class="notice">${icon("shield")}<span>${text}</span></div>`;
@@ -264,18 +276,60 @@ export default function create(window) {
       `compare-btn ${state.compare.includes(s.id) ? "on" : ""}`,
     );
 
+  const externalArrow =
+    '<svg class="station-external-arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4h9v9M16 4 5 15M12 16H4V8"/></svg>';
+  function stationName(s, className) {
+    return `<a class="${className}" data-station-id="${esc(s.id)}" ${s.promotion ? "data-partner-go" : ""} href="${s.promotion ? `/go/${esc(s.promotion.id)}/?position=rank_top` : esc(s.url)}" target="_blank" rel="${s.promotion ? "sponsored nofollow " : ""}noopener noreferrer"><span>${esc(s.name)}</span>${externalArrow}</a>`;
+  }
+  function stationBenefit(s) {
+    const benefit = s.listBenefit || s.signupBonus;
+    return benefit
+      ? `<small class="table-sub station-benefit" title="${esc(benefit)}">${icon("gift")}<span>${esc(benefit)}</span></small>`
+      : s.listedAt
+        ? `<small class="table-sub station-listed">${window.locale === "en" ? "Listed" : "收录于"} ${esc(s.listedAt)}</small>`
+        : "";
+  }
+  function stationDetailLink(s, className = "ledger-open") {
+    return `<a class="${className}" data-station-detail data-station-id="${esc(s.id)}" href="#/site/${s.id}" aria-label="查看 ${esc(s.name)} 详情">${icon("arrow")}</a>`;
+  }
+
   function card(s) {
-    return `<article class="site-card"><div class="card-top"><span class="card-rank">${String(s.rank).padStart(2, "0")}</span>${logo(s)}<div class="site-title"><h3><a href="#/site/${s.id}">${esc(s.name)}</a></h3><small>${esc(s.domain)}</small></div>${saveBtn(s)}</div><p class="card-desc">${esc(s.desc)}</p><div class="card-metrics"><div><div class="metric-value green">${s.uptime == null ? "—" : s.uptime.toFixed(2)}<small>%</small></div><div class="metric-label">来源可用率</div></div><div><div class="metric-value">${fmtLatency(s)}</div><div class="metric-label">平均延迟</div></div><div><div class="metric-value">${dilutionValue(s) == null ? "—" : dilutionLabel(s)}</div><div class="metric-label">掺水率${dilutionValue(s) == null ? " · 未检测" : ""}</div></div></div><div class="card-bottom"><div class="model-dots">${s.models
+    const r = rankingFor(s, state.model);
+    const uptime = r.availability ?? s.uptime;
+    const latency =
+      r.availability != null
+        ? r.latencyMs == null
+          ? "—"
+          : Number(r.latencyMs.toFixed(0)) + " ms"
+        : fmtLatency(s);
+    return `<article class="site-card" data-directory-entry${s.promotion ? ` data-partner-id="${esc(s.promotion.id)}" data-partner-position="rank_top"` : ""}><div class="card-top"><span class="card-rank">${s.promotion ? "赞助" : String(s.rank).padStart(2, "0")}</span>${logo(s)}<div class="site-title"><h3>${stationName(s, "station-name-link")}</h3>${stationBenefit(s)}</div>${saveBtn(s)}</div><p class="card-desc">${esc(s.desc)}</p><div class="card-metrics"><div><div class="metric-value green">${uptime == null ? "—" : uptime.toFixed(2)}<small>%</small></div><div class="metric-label">${r.availability != null ? (window.locale === "en" ? "Request success" : "请求可用率") : "来源可用率"}</div></div><div><div class="metric-value">${latency}</div><div class="metric-label">${r.availability != null ? (window.locale === "en" ? "TTFT" : "首字延迟") : "来源延迟"}</div></div><div><div class="metric-value">${dilutionValue(s) == null ? "—" : dilutionLabel(s)}</div><div class="metric-label">掺水率${dilutionValue(s) == null ? " · 未检测" : ""}</div></div></div><div class="card-bottom"><div class="model-dots">${s.models
       .slice(0, 5)
       .map((m) => brandIcon(m, "model-dot"))
       .join(
         "",
-      )}<small>${s.modelCount} 个模型</small></div>${compareBtn(s)}</div></article>`;
+      )}${modelToggle(s)}</div>${s.promotion ? `<a class="partner-rank-visit" data-partner-go href="/go/${esc(s.promotion.id)}/?position=rank_top" rel="sponsored nofollow noopener noreferrer" target="_blank">访问站点 ↗</a>` : `<div class="card-directory-actions">${compareBtn(s)}${stationDetailLink(s, "card-detail-link")}</div>`}${s.promotion ? stationDetailLink(s, "card-detail-link") : ""}</div>${modelPanel(s)}</article>`;
+  }
+
+  function modelToggle(s) {
+    const open = window.view.stationModelSlug === s.slug;
+    const text =
+      s.modelCount == null
+        ? window.locale === "en"
+          ? "Models pending sync"
+          : "型号待同步"
+        : `${s.modelCount} ${window.locale === "en" ? "models" : "个模型"}`;
+    return `<button type="button" class="station-model-toggle" data-station-models="${esc(s.slug)}" aria-expanded="${open}" aria-controls="station-model-panel-${esc(s.slug)}">${esc(text)}<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>`;
+  }
+  function modelPanel(s) {
+    return window.view.stationModelSlug === s.slug
+      ? `<div class="station-model-panel" id="station-model-panel-${esc(s.slug)}" data-station-model-panel="${esc(s.slug)}" data-loading="${window.locale === "en" ? "Loading models…" : "正在加载具体型号…"}"></div>`
+      : "";
   }
 
   const publicRateSummaries = new Map();
 
   function publicRates(s) {
+    if (s.minimumRate != null) return { min: s.minimumRate, groups: [] };
     if (publicRateSummaries.has(s.id)) return publicRateSummaries.get(s.id);
     const table = s.publicModelTable,
       index = table?.headers.indexOf("倍率") ?? -1;
@@ -311,23 +365,36 @@ export default function create(window) {
 
   const rateNumber = (n) => String(Number(n.toFixed(4)));
 
-  function ledgerStability(s) {
-    const availability = Number.isFinite(s.uptime)
-      ? Math.min(100, Math.max(0, s.uptime))
+  function ledgerStability(s, model = state.model) {
+    const r = rankingFor(s, model),
+      measured = r.availability != null;
+    const uptime = measured ? r.availability : s.uptime;
+    const availability = Number.isFinite(uptime)
+      ? Math.min(100, Math.max(0, uptime))
       : null;
-    return `<div class="ledger-stability"><div class="stability-value"><b>${availability == null ? "—" : availability.toFixed(2) + "<small>%</small>"}</b><span>可用率</span></div><div class="snapshot-status-bar" role="meter" aria-label="来源可用率快照，不代表分时监测历史" aria-valuemin="0" aria-valuemax="100" ${availability == null ? "" : `aria-valuenow="${availability}"`} title="来源可用率快照 ${availability == null ? "未公开" : availability.toFixed(2) + "%"}；非分时历史">${Array.from({ length: 20 }, (_, i) => `<i aria-hidden="true"><span style="width:${Math.min(100, Math.max(0, (availability ?? 0) * 20 - i * 100))}%"></span></i>`).join("")}</div><small class="stability-source">来源快照 · 11.12</small><div class="stability-latency">${icon("clock")}<span>平均延迟</span><b>${fmtLatency(s)}</b></div></div>`;
+    const barLabel = measured
+      ? window.locale === "en"
+        ? "30-day measured request success ratio, not a timeline"
+        : "近30天实测请求可用率比例，不代表分时监测历史"
+      : window.locale === "en"
+        ? "Source availability snapshot, not a timeline"
+        : "来源可用率快照，不代表分时监测历史";
+    const statusBar = `<div class="snapshot-status-bar" role="meter" aria-label="${esc(barLabel)}" aria-valuemin="0" aria-valuemax="100" ${availability == null ? "" : `aria-valuenow="${availability}"`} title="${esc(barLabel)}：${availability == null ? "—" : availability.toFixed(2) + "%"}">${Array.from({ length: 20 }, (_, i) => `<i aria-hidden="true"><span style="width:${Math.min(100, Math.max(0, (availability ?? 0) * 20 - i * 100))}%"></span></i>`).join("")}</div>`;
+    if (measured)
+      return `<div class="ledger-stability"><div class="stability-value"><b>${availability.toFixed(2)}<small>%</small></b><span>${window.locale === "en" ? "Request success" : "请求可用率"}</span></div>${statusBar}<small class="stability-source">${window.locale === "en" ? "Measured · 30 days" : "本站实测 · 近30天"}</small><div class="stability-latency">${icon("clock")}<span>${window.locale === "en" ? "TTFT" : "首字延迟"}</span><b>${r.latencyMs == null ? "—" : Number(r.latencyMs.toFixed(0)) + " ms"}</b></div></div>`;
+    return `<div class="ledger-stability"><div class="stability-value"><b>${availability == null ? "—" : availability.toFixed(2) + "<small>%</small>"}</b><span>可用率</span></div>${statusBar}<small class="stability-source" title="${esc(s.sourceDate || "")} ${window.locale === "en" ? "source snapshot, not a live measurement" : "来源快照，非本站实时探测"}">${window.locale === "en" ? "Snapshot" : "来源快照"} · ${esc((s.sourceDate || "").slice(0, 10) || "—")}</small><div class="stability-latency">${icon("clock")}<span>平均延迟</span><b>${fmtLatency(s)}</b></div></div>`;
   }
 
-  function siteTable(list) {
-    return `<div class="table-wrap station-table service-ledger"><table><colgroup>${["provider", "rate", "description", "testing", "stability", "models", "actions"].map((column) => `<col class="ledger-col-${column}">`).join("")}</colgroup><thead><tr><th>服务商</th><th title="公开模型分组中的最低值，仅适用于对应模型与分组">最低倍率</th><th>服务简介</th><th title="中转站测试与模型降智测试的结果状态">检测状态</th><th>稳定性 / 延迟</th><th>模型覆盖</th><th>操作</th></tr></thead><tbody>${list
+  function siteTable(list, rankingModel = state.model) {
+    return `<div class="table-wrap station-table service-ledger"><table><colgroup>${["provider", "rate", "description", "testing", "stability", "models", "actions"].map((column) => `<col class="ledger-col-${column}">`).join("")}</colgroup><thead><tr><th>服务商</th><th title="公开模型分组中的最低值，仅适用于对应模型与分组">最低倍率</th><th>服务简介</th><th title="查看已审核公开的模型指纹和动画测试历史">模型检测</th><th>稳定性 / 延迟</th><th>模型覆盖</th><th>操作</th></tr></thead><tbody>${list
       .map(
         (s) =>
-          `<tr><td><div class="provider-cell"><span class="provider-order">${String(s.rank).padStart(2, "0")}</span><a class="table-name" href="#/site/${s.id}">${logo(s)}<span>${esc(s.name)}<small class="table-sub">${esc(s.domain)}</small></span></a></div></td><td class="lowest-rate-cell"><div class="lowest-model-rate ${publicRates(s).min == null ? "unknown" : ""}" title="仅表示公开分组最低值，具体模型报价请查看详情">${publicRates(s).min == null ? "—" : rateNumber(publicRates(s).min) + "<small>×</small>"}</div><span>${publicRates(s).min == null ? "暂无公开倍率" : "公开分组最低"}</span></td><td class="ledger-description-cell"><p class="ledger-description" title="${esc(s.desc)}">${descriptionMarkup(s.desc)}</p></td><td class="testing-cell">${testingStatus()}</td><td>${ledgerStability(s)}</td><td class="ledger-models"><div class="model-dots">${s.models
+          `<tr data-directory-entry${s.promotion ? ` data-partner-id="${esc(s.promotion.id)}" data-partner-position="rank_top" class="partner-rank-row"` : ""}><td><div class="provider-cell"><span class="provider-order">${s.promotion ? '<span class="partner-rank-label">赞助</span>' : String(s.rank).padStart(2, "0")}</span>${logo(s)}<div class="provider-identity">${stationName(s, "table-name")}${stationBenefit(s)}${s.promotion ? `<small class="partner-rank-category">${esc(s.kind)}</small>` : ""}</div></div></td><td class="lowest-rate-cell"><div class="lowest-model-rate ${publicRates(s).min == null ? "unknown" : ""}" title="仅表示公开分组最低值，具体模型报价请查看详情">${publicRates(s).min == null ? "—" : rateNumber(publicRates(s).min) + "<small>×</small>"}</div><span>${publicRates(s).min == null ? "暂无公开倍率" : "公开分组最低"}</span></td><td class="ledger-description-cell"><p class="ledger-description" title="${esc(s.desc)}">${descriptionMarkup(s.desc)}</p></td><td class="testing-cell">${testingStatus(s)}</td><td>${ledgerStability(s, rankingModel)}</td><td class="ledger-models"><div class="model-dots">${s.models
             .slice(0, 6)
             .map((m) => brandIcon(m, "model-dot"))
             .join(
               "",
-            )}${s.models.length > 6 ? `<span class="more-brands" title="${esc(s.models.slice(6).join(" / "))}">+${s.models.length - 6}</span>` : ""}</div><span class="model-total">${s.modelCount} 个模型</span></td><td><div class="ledger-actions">${saveBtn(s)}${compareBtn(s)}<a class="ledger-open" href="#/site/${s.id}" aria-label="查看 ${esc(s.name)} 详情">${icon("arrow")}</a></div></td></tr>`,
+            )}${s.models.length > 6 ? `<span class="more-brands" title="${esc(s.models.slice(6).join(" / "))}">+${s.models.length - 6}</span>` : ""}</div>${modelToggle(s)}</td><td><div class="ledger-actions">${s.promotion ? `<a class="partner-rank-visit" data-partner-go href="/go/${esc(s.promotion.id)}/?position=rank_top" rel="sponsored nofollow noopener noreferrer" target="_blank">访问站点 ↗</a>` : ""}${saveBtn(s)}${compareBtn(s)}${stationDetailLink(s)}</div></td></tr>${window.view.stationModelSlug === s.slug ? `<tr class="station-model-expansion"><td colspan="7">${modelPanel(s)}</td></tr>` : ""}`,
       )
       .join("")}</tbody></table></div>`;
   }
@@ -357,7 +424,7 @@ export default function create(window) {
 
     return `<div class="container header-inner">${brand}
   ${window.KUGNI_NAVIGATION.render(section)}
-  <button type="button" class="header-search search-launcher" id="global-search-trigger" aria-label="搜索站点或模型" aria-haspopup="dialog" aria-controls="discovery-search">${icon("search")}<span>搜索站点 / 模型</span><kbd>Ctrl K</kbd></button>
+  <button type="button" class="header-search search-launcher" id="global-search-trigger" aria-labelledby="global-search-label global-search-shortcut" aria-haspopup="dialog" aria-controls="discovery-search">${icon("search")}<span id="global-search-label">搜索站点 / 模型</span><kbd id="global-search-shortcut">Ctrl K</kbd></button>
   <div class="header-actions"><button class="icon-btn" data-action="theme" aria-label="切换明暗主题">${icon("sun")}</button>${window.KUGNI_ACCOUNT.header(accountContext())}${window.KUGNI_NAVIGATION.toggle()}</div>
  </div>`;
   }
@@ -385,51 +452,88 @@ export default function create(window) {
   }
 
   function filteredSites() {
+    const category = window.KUGNI_CONFIG.categories.find(
+      (item) => item.name === state.kind,
+    );
+    const categorySlug = category?.canonicalSlug || category?.slug;
+    const matchesCategory = (site) => {
+      if (state.kind === "全部") return true;
+      if (categorySlug)
+        return (site.categories || [site.category]).includes(categorySlug);
+      return (
+        site.kind === state.kind ||
+        (state.kind === "企业稳定站" && site.tags.includes("稳定企业向")) ||
+        site.tags.some((tag) => tag.includes(state.kind)) ||
+        (state.kind === "可开发票" && site.invoice.includes("是")) ||
+        (state.kind === "国内支付" &&
+          site.payments.some((payment) =>
+            ["alipay", "wechat", "bankcard", "bank", "banktransfer"].includes(
+              payment.key,
+            ),
+          ))
+      );
+    };
     return sites
       .filter(
         (s) =>
-          (state.kind === "全部" ||
-            s.kind === state.kind ||
-            (state.kind === "企业稳定站" && s.tags.includes("稳定企业向")) ||
-            s.tags.some((t) => t.includes(state.kind)) ||
-            (state.kind === "可开发票" && s.invoice.includes("是")) ||
-            (state.kind === "国内支付" &&
-              s.payments.some((p) =>
-                [
-                  "alipay",
-                  "wechat",
-                  "bankcard",
-                  "bank",
-                  "banktransfer",
-                ].includes(p.key),
-              ))) &&
+          matchesCategory(s) &&
           (state.payment === "全部" ||
             s.payments.some((p) => p.key === state.payment)) &&
-          (state.model === "全部" || s.models.includes(state.model)) &&
-          `${esc(s.name)} ${s.domain} ${esc(s.desc)} ${s.models.join(" ")} ${s.tags.join(" ")}`
+          stationSupportsModel(s, state.model) &&
+          `${s.name} ${s.domain} ${s.desc} ${s.models.join(" ")} ${(s.catalogModelIds || []).join(" ")} ${s.tags.join(" ")}`
             .toLowerCase()
             .includes(state.query.toLowerCase().trim()),
       )
-      .sort((a, b) =>
-        state.sort === "latency"
-          ? (a.latency ?? Infinity) - (b.latency ?? Infinity)
-          : state.sort === "uptime"
-            ? b.uptime - a.uptime
-            : state.sort === "models"
-              ? b.modelCount - a.modelCount
-              : a.rank - b.rank,
-      );
+      .sort(rankingComparator(state.sort, state.model));
   }
 
-  function filterMenu(menu, label, options, current) {
-    const text =
-      options.find(([value]) => value === current)?.[1] || options[0][1];
-    const set =
-      menu === "payment" ? current !== "全部" : current !== "recommended";
-    return `<div class="filter-menu${set ? " is-set" : ""}"><button type="button" class="filter-trigger" data-action="menu" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(label)}：${esc(text)}">${menu === "payment" ? `<span class="filter-kicker">${esc(label)}</span>` : ""}<span class="filter-value">${esc(text)}</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-panel" role="listbox" aria-label="${esc(label)}">${options.map(([value, name]) => `<button type="button" role="option" class="filter-option${value === current ? " active" : ""}" aria-selected="${value === current}" data-action="menu-pick" data-menu="${menu}" data-value="${esc(value)}"><span>${esc(name)}</span>${icon("check")}</button>`).join("")}</div></div>`;
+  function filterMenu(menu, label, options, current, optionHref) {
+    const selectedOption = options.find(([value]) => value === current) || options[0];
+    const optionLabel = ([value, name, brand]) => {
+      const mark = menu === "model" && value !== "全部"
+        ? modelBrandIcon(value, "filter-model-icon", brand)
+        : "";
+      return `${mark ? `<span class="filter-model-mark" aria-hidden="true">${mark}</span>` : ""}<span class="filter-name">${esc(name)}</span>`;
+    };
+    const set = current !== (menu === "sort" ? "recommended" : "全部");
+    const panel = optionHref ? 'role="group"' : 'role="listbox"';
+    const trigger = optionHref ? "" : 'aria-haspopup="listbox"';
+    const choices = options.map((option) => {
+      const [value] = option;
+      const selected = value === current;
+      const style = `class="filter-option${selected ? " active" : ""}"`;
+      const content = `<span class="filter-value">${optionLabel(option)}</span>${icon("check")}`;
+      return optionHref
+        ? `<a ${style} href="${optionHref(value)}"${selected ? ' aria-current="true"' : ""}>${content}</a>`
+        : `<button type="button" role="option" ${style} aria-selected="${selected}" data-action="menu-pick" data-menu="${menu}" data-value="${esc(value)}">${content}</button>`;
+    }).join("");
+    return `<div class="filter-menu${set ? " is-set" : ""}"><button type="button" class="filter-trigger" data-action="menu" ${trigger} aria-expanded="false" title="${esc(selectedOption[1])}">${menu !== "sort" ? `<span class="filter-kicker">${esc(label)}</span>` : ""}<span class="filter-value">${optionLabel(selectedOption)}</span><svg class="filter-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="filter-panel" ${panel} aria-label="${esc(label)}">${choices}</div></div>`;
   }
 
-  function directoryToolbar(filtered) {
+  function directoryHref(path, overrides = {}) {
+    const query = params();
+    query.delete("category");
+    for (const [key, value, fallback] of [
+      ["page", overrides.page, 1],
+      ["q", overrides.query ?? state.query, ""],
+      ["model", overrides.model ?? state.model, "全部"],
+      ["payment", state.payment, "全部"],
+      ["sort", state.sort, "recommended"],
+      ["view", state.view, "list"],
+    ]) {
+      query.delete(key);
+      if (value && value !== fallback) query.set(key, String(value));
+    }
+    if (overrides.reset) query.delete("payment");
+    return esc(path + (query.size ? "?" + query.toString() : "") + "#directory");
+  }
+
+  function directoryPath(category) {
+    const slug = category?.canonicalSlug || category?.slug;
+    return slug ? "/stations/categories/" + slug + "/" : "/stations/";
+  }
+
+  function directoryToolbar(filtered, inPlace = false) {
     const categories = [
       { name: "全部", icon: "categoryAll", tone: "neutral" },
       ...window.KUGNI_CONFIG.categories,
@@ -444,16 +548,53 @@ export default function create(window) {
       ["paypal", "PayPal"],
     ];
     const order = [
-      ["recommended", "默认顺序"],
+      [
+        "recommended",
+        state.model !== "全部"
+          ? window.locale === "en"
+            ? "Model test ranking"
+            : "模型实测排名"
+          : window.locale === "en"
+            ? "Overall ranking"
+            : "综合排名",
+      ],
+      ["score", window.locale === "en" ? "Test score first" : "实测分数优先"],
       ["latency", "延迟优先"],
       ["uptime", "可用率优先"],
       ["models", "模型数量优先"],
     ];
-    const active = [
-      state.query ? `搜索：${state.query}` : "",
-      state.model !== "全部" ? `模型：${state.model}` : "",
-    ].filter(Boolean);
-    return `<div class="catalog-toolbar"><nav class="catalog-categories" aria-label="站点分类"><div class="pills">${categories.map((category) => `<a class="category-chip ${state.kind === category.name ? "active" : ""}" href="#/sites${category.slug ? "/" + category.slug : ""}" data-tone="${category.tone}" data-value="${category.name}" ${state.kind === category.name ? 'aria-current="page"' : ""}><span class="category-symbol">${icon(category.icon)}</span><span>${category.name}</span></a>`).join("")}</div></nav><div class="catalog-controls">${filtered ? button("重置筛选", "reset", "", "text-link") : ""}<div class="catalog-payment">${filterMenu("payment", "支付方式", payments, state.payment)}</div><div class="result-controls">${filterMenu("sort", "站点排序", order, state.sort)}<div class="view-switch">${[
+    const english = window.locale === "en";
+    const currentPath = directoryPath(categories.find(({ name }) => name === state.kind));
+    const modelBrandsById = new Map(window.modelChoices.map(({ id, brand }) => [id, brand]));
+    const modelIds = new Set([
+      ...stationModelFamilies.filter((family) =>
+        sites.some((site) => site.models.includes(family)),
+      ),
+      ...modelBrandsById.keys(),
+    ]);
+    if (state.model !== "全部") modelIds.add(state.model);
+    const models = [
+      ["全部", english ? "Any" : "不限"],
+      ...Array.from(modelIds, (id) => [id, stationModelName(id), modelBrandsById.get(id)]),
+    ];
+    const modelHref = inPlace ? undefined : (model) => directoryHref(currentPath, { model });
+    const modelFilter = `<div class="catalog-model">${filterMenu("model", english ? "Model" : "模型", models, state.model, modelHref)}</div>`;
+    const reset = !filtered
+      ? ""
+      : !inPlace && state.model !== "全部"
+        ? (state.query || state.payment !== "全部"
+          ? `<a class="text-link" href="${directoryHref(currentPath, { model: "全部", query: "", reset: true })}">重置筛选</a>`
+          : "")
+        : button("重置筛选", "reset", "", "text-link");
+    const categoryChip = (category) => {
+      const selected = state.kind === category.name;
+      const attributes = `class="category-chip ${selected ? "active" : ""}" data-tone="${esc(category.tone || "neutral")}" data-value="${esc(category.name)}"`;
+      const content = `<span class="category-symbol">${icon(category.icon)}</span><span>${esc(category.name)}</span>`;
+      return inPlace
+        ? `<button type="button" ${attributes} data-action="home-category" aria-pressed="${selected}">${content}</button>`
+        : `<a ${attributes} href="${directoryHref(directoryPath(category))}" ${selected ? 'aria-current="page"' : ""}>${content}</a>`;
+    };
+    return `<div class="catalog-toolbar"><nav class="catalog-categories" aria-label="站点分类"><div class="pills">${categories.map(categoryChip).join("")}</div></nav><div class="catalog-controls">${reset}${modelFilter}<div class="catalog-payment">${filterMenu("payment", "支付方式", payments, state.payment)}</div><div class="result-controls">${filterMenu("sort", "站点排序", order, state.sort)}<div class="view-switch">${[
       ["grid", "卡片视图"],
       ["list", "表格视图"],
     ]
@@ -463,60 +604,72 @@ export default function create(window) {
       )
       .join(
         "",
-      )}</div></div></div>${active.length ? `<p class="catalog-active-filters" role="status">${active.map(esc).join(" · ")}</p>` : ""}</div>`;
+      )}</div></div></div>${state.query ? `<p class="catalog-active-filters" role="status">${esc((english ? "Search: " : "搜索：") + state.query)}</p>` : ""}</div>`;
   }
 
-  function homeModelHub() {
-    const entry = (m) => {
-      const model = models.find((model) => model.brand === m);
-      const name = m === "GPT" ? "OpenAI" : m,
-        count = sites.filter((s) => s.models.includes(m)).length;
-      if (!model) return "";
-      return `<a class="model-index-item" href="#/model/${model.id}" aria-label="查看 ${name} 模型资料及 ${count} 家服务商"><span class="index-brand">${brandIcon(m)}</span><span class="index-identity"><b>${name}</b><small><strong>${count}</strong> 家服务商</small></span></a>`;
-    };
-    return `<div class="hero-model-hub" aria-label="按模型筛选服务商"><div class="model-index" aria-label="常用模型入口"><div class="model-index-list">${brandOptions.map(entry).join("")}<details class="model-index-more"><summary>更多 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary><div class="model-index-overflow" aria-label="更多模型入口">${brandOptions.map(entry).join("")}<a class="model-index-all" href="#/models">查看全部模型 ${icon("arrow")}</a></div></details></div></div></div>`;
+  function homeHero(english) {
+    const copy = (zh, en) => english ? en : zh;
+    return `<section class="home-discovery-hero"><div><div class="home-ecosystems">${sites.length}${copy(" 家服务商", " providers")} · ${brandOptions.length}${copy(" 类模型生态", " model families")}</div><h1>${copy("API 中转站", "API relay ")}<em>${copy("检测与排名", "tests and rankings")}</em></h1><p>${copy("按模型找中转站，查看报价、渠道状态和公开实测。", "Find API providers by model, compare prices, and check channel status and public tests.")}</p></div>
+      <div class="home-hero-sponsor"><a class="home-sponsor-invite" href="/business/"><span><small>${copy("广告位", "Sponsor slot")}</small><strong>${copy("多模型 API 接入", "Multi-model API access")}</strong><span>${copy("了解商务合作", "Sponsorship information")} ↗</span></span><span class="home-sponsor-art" aria-hidden="true">${icon("layers")}${icon("activity")}</span></a><div data-partner-slot="home_sponsor"></div></div></section>`;
   }
 
   function home(directoryOnly = false, category = null) {
-    const list = filteredSites();
-    const availability = sites.map((s) => s.uptime).filter(Number.isFinite);
-    const averageAvailability = availability.length
-      ? (
-          availability.reduce((sum, value) => sum + value, 0) /
-          availability.length
-        ).toFixed(2)
-      : "—";
-    // Homepage test cards are UI fixtures until public measurements are connected.
-    const recent = window.reports.length
-      ? window.reports.slice(0, 3).map((r) => ({
-          site: sites.find((s) => s.id === r.stationId) || {
-            id: "",
-            name: r.model,
-            logo: "/favicon.svg",
-          },
-          model: r.model,
-          score: r.score,
-          id: r.id,
-        }))
-      : sites
-          .slice(0, 3)
-          .map((s) => ({ site: s, model: s.models[0], score: null, id: null }));
+    let list = filteredSites();
+    const rankAd = window.view.rankAd;
+    const publicCategory =
+      state.kind === "公益站" ||
+      category?.slug === "public" ||
+      category?.canonicalSlug === "public-service";
+    const promoted =
+      !publicCategory && rankAd
+        ? sites.find((s) => s.id === rankAd.stationId)
+        : null;
+    const matchedPromotion = list.some((station) => station.id === promoted?.id);
+    if (promoted && (directoryOnly || !state.query && state.model === "全部" || matchedPromotion))
+      list = [
+        { ...promoted, promotion: rankAd },
+        ...list.filter((s) => s.id !== promoted.id),
+      ];
+    let naturalRank = 0;
+    list = list.map((station) =>
+      station.promotion ? station : { ...station, rank: ++naturalRank },
+    );
+    const pagination = paginateItems(
+      list,
+      directoryOnly ? state.stationPage : 1,
+      PAGE_SIZES.stations,
+    );
+    const path = directoryPath(
+      window.KUGNI_CONFIG.categories.find(({ name }) => name === state.kind),
+    );
+    const pageHref = (page) => directoryHref(path, { page });
+    const english = window.locale === "en";
+    const pager = !directoryOnly
+      ? `<nav class="catalog-pagination station-pagination home-directory-more" aria-label="${english ? "Full directory" : "完整列表"}"><span>${english ? "Total" : "共"} ${pagination.total} ${english ? "entries" : "条"}</span><a href="${pageHref(1)}">${english ? "Full directory" : "完整列表"} →</a></nav>`
+      : pagination.pages > 1
+        ? `<nav class="catalog-pagination station-pagination" aria-label="${english ? "Pagination" : "分页"}"><span>${english ? "Total" : "共"} ${pagination.total} ${english ? "entries" : "条"} · ${pagination.page} / ${pagination.pages}</span><div>${pagination.page > 1 ? `<a rel="prev" href="${pageHref(pagination.page - 1)}">← ${english ? "Previous" : "上一页"}</a>` : ""}${pagination.page < pagination.pages ? `<a rel="next" href="${pageHref(pagination.page + 1)}">${english ? "Next" : "下一页"} →</a>` : ""}</div></nav>`
+        : "";
+    const visible = pagination.rows.map((s, index) => ({
+      ...s,
+      rank: (pagination.page - 1) * PAGE_SIZES.stations + index + 1,
+    }));
     const filtered =
-      state.query || state.model !== "全部" || state.payment !== "全部";
-    return `<div class="container catalog-home">
+      state.query ||
+      state.model !== "全部" ||
+      state.payment !== "全部" ||
+      (!directoryOnly && state.kind !== "全部");
+    return `<div class="container catalog-home${directoryOnly ? "" : " home-discovery"}">
   ${
     directoryOnly
-      ? `<header class="catalog-list-heading"><h1>${esc(category?.title || "API 中转站列表")}</h1><p>${esc(category?.description || window.KUGNI_CONTENT.pages["/sites"].description)}</p></header>`
-      : `<section class="connection-intro" aria-label="API 服务发现"><div class="connection-intro-copy"><div class="connection-eyebrow"><span></span> KUGNI · API 服务排行与检测</div><h1>API 中转站<span>排行</span></h1><p>比较模型覆盖、价格与可用率，查看中转检测和降智检测状态。</p><div class="home-search-wrap"><button type="button" class="home-search-launcher" data-action="home-search" aria-label="搜索中转站、模型或服务商" aria-haspopup="dialog" aria-controls="discovery-search">${icon("search")}<span>搜索中转站、模型或服务商</span><span class="home-search-arrow" aria-hidden="true">${icon("arrow")}</span></button></div><div class="connection-caption" aria-label="目录概况"><span class="hero-stat provider-stat">${icon("building")}<span><b>${sites.length}</b> 家服务商</span></span><span class="hero-stat availability-stat" title="收录服务商来源可用率的算术平均值，非实时监测">${icon("activity")}<span><b>${averageAvailability}%</b> 平均可用率</span></span><span class="hero-stat ecosystem-stat">${icon("layers")}<span><b>${brandOptions.length}</b> 类模型生态</span></span></div></div>${homeModelHub()}</section>
-  <section class="home-api-test" aria-label="基础接口测试"><form id="home-check-form" autocomplete="off"><div class="home-test-fields"><label><span>${icon("globe")} API 接口地址</span><div class="home-test-input">${icon("search")}<input type="url" name="endpoint" id="home-endpoint" autocomplete="url" required placeholder="https://api.example.com/v1" aria-label="API 接口地址"></div></label><label><span>${icon("key")} API Key</span><div class="home-test-input">${icon("key")}<input type="password" name="key" required placeholder="sk-…" autocomplete="new-password" aria-label="API Key" id="home-api-key"><button type="button" class="home-key-toggle" data-action="home-show-key" aria-label="显示密钥">显示</button></div></label><label><span>${icon("layers")} 目标模型</span>${renderModelField(window.modelChoices, { id: "home-model", value: window.modelChoices.find((m) => m.id === "claude-sonnet-4-5")?.id || window.modelChoices.find((m) => m.brand === "Claude" && m.id !== "Claude")?.id || window.modelChoices[0]?.id || "" })}</label></div><div class="home-test-submit"><button class="home-test-example" type="button" data-action="home-demo-key">填入示例</button><span>本地模拟 · 不发送请求</span><button type="submit" class="btn primary">开始基础测试 ${icon("arrow")}</button></div></form><div class="home-test-note"><span>请使用测试用示例 Key，密钥不会保存。结果将在独立报告页展示。</span><a href="#/check/history">${icon("clock")} 检测历史 ${icon("arrow")}</a></div></section>
-  <section class="workspace-updates recent-tests" aria-label="最近实测"><div class="workspace-updates-head"><h2>最近实测</h2><span>审核通过的公开报告</span></div><div class="workspace-update-list">${recent.map(({ site: s, model, score }) => `<a href="/tools/api-check/reports/${recent.find((r) => r.site === s)?.id}/" class="workspace-update" aria-label="查看 ${esc(s.name)} 站点详情，实测评分 ${score} 分"><div class="update-identity">${logo(s)}<div><strong>${esc(s.name)}</strong><span class="recent-test-model">${brandIcon(model)}${esc(model === "GPT" ? "OpenAI" : model)}</span></div><span class="update-open">${icon("arrow")}</span></div><div class="update-foot recent-test-metrics"><span class="recent-test-score"><small>评分</small><b>${score == null ? "待检测" : score}<small>${score == null ? "" : " / 100"}</small></b></span></div></a>`).join("")}</div></section>`
+      ? `<header class="catalog-list-heading"><div class="catalog-list-heading-copy"><h1>${esc(category?.title || "API 中转站列表")}</h1><p>${esc(category?.description || window.KUGNI_CONTENT.pages["/sites"].description)}</p></div><div data-partner-slot="list_header"></div></header>`
+      : homeHero(english) + homeWorkbench(window, { state, sites, esc, icon })
   }
-  <section class="directory catalog-directory" id="directory" aria-label="服务商一览">
-   ${directoryToolbar(filtered)}
-   ${list.length ? (state.view === "grid" ? `<div class="site-grid">${list.map(card).join("")}</div>` : siteTable(list)) : empty("未找到匹配站点", category ? "当前来源快照没有符合条件的记录，可重置附加筛选或查看全部站点。" : "试试其他关键词，或重置筛选。", "#/sites", "查看全部站点")}
-   <div class="catalog-data-note"><span>倍率取自公开模型分组；状态条表示来源可用率快照，非分时历史。中转与降智测试暂未接入，检测状态为待检测。</span></div>
+  ${directoryOnly ? '<div data-partner-slot="list_top"></div>' : ""}<section class="directory catalog-directory" id="directory" aria-label="服务商一览">
+   ${directoryToolbar(filtered, !directoryOnly)}
+   ${list.length ? (state.view === "grid" ? `<div class="site-grid">${visible.map(card).join("")}</div>` : siteTable(visible)) : empty("未找到匹配站点", category ? "当前来源快照没有符合条件的记录，可重置附加筛选或查看全部站点。" : "试试其他关键词，或重置筛选。", "#/sites", "查看全部站点", directoryOnly ? "" : "reset")}
+   ${pager}
+   <div class="catalog-data-note"><span>${english ? "Ranking uses reviewed public relay tests from the last 30 days: score 50%, request success 30%, TTFT score 20% (100 / (1 + TTFT ms / 1000)). Model filters use matching test scores. Missing metrics rank later. Source snapshots never affect ranking; sponsored rows are separate." : "近30天同版中转检测：分数50%、请求可用率30%、首字延迟评分20%（100÷[1+毫秒÷1000]）。筛选模型后按对应实测分数排序；指标缺失排后。来源快照不参与排名，赞助单独标注。"}</span></div>
   </section>
-  <section class="catalog-next"><div><span>${icon("bolt")}</span><div><h2>找到服务商，接下来试试连接。</h2><p>查看接入步骤，或体验一次接口检测流程。</p></div></div><a href="#/guide">接入指南 ${icon("arrow")}</a><a href="#/check" class="btn light">体验接口检测 ${icon("arrow")}</a></section>
  </div>`;
   }
 
@@ -601,63 +754,17 @@ export default function create(window) {
     const s = sites.find((s) => s.id === id);
     if (!s)
       return page(empty("这个站点还没有收录", "返回目录，探索其他连接。"));
-    const sections = [
-      ["overview-heading", "building", "站点概览"],
-      ["models-heading", "layers", "模型与价格"],
-      ["monitor-heading", "activity", "监测记录"],
-      ["updates-heading", "news", "站点公告"],
-      ["reviews-heading", "chat", "用户评价"],
-    ];
-    const title = (id, glyph, text) =>
-      `<h2 id="${id}" tabindex="-1"><span class="detail-title-icon">${icon(glyph)}</span>${text}</h2>`;
-    return `<div class="container page detail-page">
-  <div class="breadcrumbs"><a href="#/">发现站点</a> / ${esc(s.name)}</div>
-  <section class="detail-hero">
-   <div class="detail-identity">${logo(s)}<div><h1>${esc(s.name)}</h1><p>${icon("globe")} ${esc(s.domain)}<span class="identity-separator">·</span>${esc(s.kind)}</p></div>
-    <div class="detail-actions"><a class="btn primary" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">访问官网 ${icon("arrow")}</a>${button(`${icon("star")} ${state.saved.includes(id) ? "已收藏" : "收藏站点"}`, "save", id, "btn light")}${button(`${icon("compare")} 对比`, "compare", id, "btn light")}</div>
-   </div>
-   <p class="detail-desc">${esc(s.desc)}</p>
-   <div class="detail-stats">${[
-     [
-       (s.uptime == null ? "—" : s.uptime.toFixed(2)) + "%",
-       "来源可用率",
-       "activity",
-       "green",
-     ],
-     [fmtLatency(s), "平均延迟", "clock", "blue"],
-     [s.modelCount, "支持模型", "layers", "purple"],
-     [
-       s.minRecharge === "—" ? "未公开" : s.minRecharge,
-       "最低充值",
-       "wallet",
-       "amber",
-     ],
-   ]
-     .map(
-       ([v, t, glyph, tone]) =>
-         `<div class="tone-${tone}"><span class="stat-symbol">${icon(glyph)}</span><div><strong>${esc(v)}</strong><p>${t}</p></div></div>`,
-     )
-     .join("")}</div>
-  </section>
-  <nav class="detail-tabs" aria-label="详情页导航">${sections.map(([key, glyph, text], i) => `<button type="button" data-action="detail-section" data-value="${key}" ${i === 0 ? 'class="active" aria-current="location"' : ""}>${icon(glyph)}<span>${text}</span>${key === "models-heading" ? `<small>${s.modelCount}</small>` : ""}</button>`).join("")}</nav>
-  <div class="detail-content">
-   ${notice("公开资料快照；可用率和延迟为记录值，请结合资料日期核对。")}
-   <section class="panel detail-overview" aria-labelledby="overview-heading" data-detail-section="overview-heading">
-    <div class="detail-panel-head">${title("overview-heading", "building", "站点概览")}<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">服务商官网 ${icon("arrow")}</a></div>
-    <div class="overview-body">${detailInfo(s)}
-    <section class="source-description"><span class="source-quote">${icon("quote")}</span><div><h3>服务介绍</h3><p>${esc(s.description || s.desc)}</p>${s.assessmentSummary ? `<h3>来源测评摘要</h3><p>${esc(s.assessmentSummary)}</p>` : ""}</div></section></div>
-    <div class="detail-next"><span>${icon("shield")} 以上为服务商公开资料，请以当前公示为准。</span><a class="btn light small" href="#/check?site=${id}">${icon("bolt")} 体验接口检测 ${icon("arrow")}</a></div>
-   </section>
-   <section class="detail-section" aria-labelledby="models-heading" data-detail-section="models-heading">
-    <div class="section-head"><div>${title("models-heading", "layers", "模型与价格")}<p>模型报价与渠道状态，一处查看。</p></div></div>
-
-    <div id="source-model-browser" data-site="${esc(s.id)}">${sourceModelTable(s)}</div>
-   </section>
-   <section class="panel detail-monitor" aria-labelledby="monitor-heading" data-detail-section="monitor-heading"><div class="section-head"><div>${title("monitor-heading", "activity", "监测记录")}<p>公开资料快照 · ${esc(s.sourceDate || "")}</p></div><span class="snapshot-mark">${icon("clock")} 资料快照</span></div><div class="source-monitor"><div class="tone-purple"><span class="monitor-symbol">${icon("shield")}</span><b>${dilutionValue(s) == null ? "—" : dilutionLabel(s)}</b><span>掺水率${dilutionValue(s) == null ? " · 未检测" : ""}</span></div><div class="tone-green"><span class="monitor-symbol">${icon("activity")}</span><b>${s.uptime == null ? "—" : s.uptime.toFixed(2)}<small>%</small></b><span>来源可用率</span></div><div class="tone-blue"><span class="monitor-symbol">${icon("clock")}</span><b>${fmtLatency(s)}</b><span>来源平均延迟</span></div></div><p class="detail-desc">${s.channelSnapshot?.channels?.length ? "以上为资料快照，渠道历史请查看模型与价格。" : "当前公开资料未提供连续监测历史。"}</p></section>
-   <section class="panel source-update" aria-labelledby="updates-heading" data-detail-section="updates-heading"><div class="detail-panel-head">${title("updates-heading", "news", "站点公告")}<span class="notice-count">${s.publicUpdates?.length || 0} 条公告</span></div>${s.publicUpdates?.length ? stationNotices(s.publicUpdates, esc) : `<p class="detail-desc">暂未采集到站点公告。</p>`}</section>
-   ${reviews(id)}
-  </div>
- </div>`;
+    return stationDetail(s, {
+      esc,
+      icon,
+      logo,
+      brandIcon,
+      detailInfo,
+      sourceModelTable,
+      reviews,
+      state,
+      modelView: detailModelView(s),
+    });
   }
 
   function detailModelView(s) {
@@ -736,123 +843,51 @@ export default function create(window) {
 
   function reviews(id) {
     const all = state.reviews.filter((r) => r.site === id);
-    return `<section class="panel detail-reviews" aria-labelledby="reviews-heading" data-detail-section="reviews-heading"><h2 id="reviews-heading" tabindex="-1"><span class="detail-title-icon">${icon("chat")}</span>用户评价</h2><p class="detail-desc">分享你的使用感受。评价经审核后公开。</p>${all.length ? all.map((r) => `<article class="review"><div class="review-head"><span class="avatar">${icon("user")}</span><b>${esc(r.name)}</b><span class="stars">${"★".repeat(r.rating)}</span><time>${esc(r.date)}</time></div><p class="detail-desc">${esc(r.text)}</p></article>`).join("") : '<p class="detail-desc">还没有公开评价，来写下第一条吧。</p>'}<form class="review-form" id="review-form" data-site="${id}"><label class="field"><span>你的评分</span><select name="rating">${[5, 4, 3, 2, 1].map((n) => `<option value="${n}">${n} 星</option>`).join("")}</select></label><textarea name="text" required maxlength="500" aria-label="评价内容" placeholder="哪些地方让你印象深刻？（最多 500 字）"></textarea><div class="review-controls"><span class="table-sub">评价提交后进入审核</span><button class="btn small">发布评价</button></div></form></section>`;
+    return `<details open class="panel sd-fold sd-reviews" data-detail-section="reviews-heading"><summary><h2 id="reviews-heading" tabindex="-1">${icon("chat")}用户评价 <small>${all.length}</small></h2><span>写评价 · 体验与服务回复 ${icon("down")}</span></summary><div class="sd-fold-content"><form class="review-form sd-review-form" id="review-form" data-site="${esc(id)}"><div class="sd-compose-head"><h3>写下你的使用体验</h3><p>模型表现、稳定性、价格或售后，都可以聊聊。</p></div><fieldset class="sd-review-rating"><legend>你的评分</legend><div class="sd-rating-options">${[1, 2, 3, 4, 5].map((n) => `<label><input type="radio" name="rating" value="${n}" required aria-label="${n} 星"><span>${n} ★</span></label>`).join("")}</div></fieldset><label class="sd-review-label" for="station-review-text">评论内容</label><textarea id="station-review-text" name="text" rows="4" required minlength="10" maxlength="1500" aria-label="评价内容" aria-describedby="station-review-help" placeholder="分享接入体验、适用场景或遇到的问题，至少10字，请勿填写密钥。"></textarea><div class="sd-review-footer"><span id="station-review-help">${state.user ? "评价审核后公开展示。" : "登录后可发布评价，评价审核后公开展示。"}</span><span data-review-counter>0 / 1500</span></div><div class="sd-review-buttons"><button type="reset" class="sd-report-link">清空内容</button><button type="submit" class="btn primary">发布评价</button></div></form>${all.length ? all.map((r) => `<article class="review"><div class="review-head"><span class="avatar">${icon("user")}</span><b>${esc(r.name)}</b><span class="stars" aria-label="${Number(r.rating)} 星">${"★".repeat(Math.max(0, Math.min(5, Number(r.rating) || 0)))}</span><time>${esc(r.date)}</time></div><p class="detail-desc">${esc(r.text)}</p></article>`).join("") : '<p class="sd-empty">还没有公开评价，来写下第一条吧。</p>'}</div></details>`;
   }
 
-  function modelCards(list) {
-    return `<div class="model-grid">${list.map((m) => `<article class="model-card"><div class="model-brand"><span class="model-identity">${brandIcon(m.brand)}<span>${m.brand === "GPT" ? "OpenAI" : m.brand}</span></span><span class="tag">${m.context}</span></div><h3><a href="#/model/${m.id}">${m.name}</a></h3><p>${m.desc}</p><div class="tags"><span class="tag">${m.type}</span><span class="tag">${m.context} 上下文</span></div><div class="model-price">$${m.input}<small>/ 百万输入 tokens · 演示价格</small></div><div class="card-bottom"><span>${sites.filter((s) => s.models.includes(m.brand)).length} 个站点支持</span><a href="#/model/${m.id}" class="text-link">探索模型 ${icon("arrow")}</a></div></article>`).join("")}</div>`;
-  }
-
-  const modelFilters = {
-    type: "全部",
-    input: "全部",
-    output: "全部",
-    reasoning: "全部",
-    tools: "全部",
-    json: "全部",
-    weights: "全部",
-  };
-
-  let modelOrder = "default",
-    providerQuery = window.view.providerQuery || "";
-
-  const modelSpecs = {
-    gpt: {
-      publisher: "OpenAI",
-      output: "16K",
-      inputs: ["文字", "图片"],
-      reasoning: false,
-    },
-    claude: {
-      publisher: "Anthropic",
-      output: "32K",
-      inputs: ["文字", "图片", "PDF", "文件"],
-      reasoning: false,
-    },
-    gemini: {
-      publisher: "Google",
-      output: "8K",
-      inputs: ["文字", "图片", "音频", "视频", "PDF"],
-      reasoning: false,
-    },
-    deepseek: {
-      publisher: "DeepSeek",
-      output: "8K",
-      inputs: ["文字"],
-      reasoning: true,
-    },
-  };
-
-  const spec = (m) => ({
-    publisher: m.brand === "GPT" ? "OpenAI" : m.brand,
-    output: "未公开",
-    inputs: ["文字"],
-    reasoning: null,
-    ...modelSpecs[m.id],
-  });
-
-  const capsule = (text, on = true) =>
-    `<span class="atlas-tag ${on ? "supported" : "unknown"}">${esc(text)}</span>`;
-
-  const atlasBrand = (m) =>
-    `<span class="atlas-brand">${brandIcon(m.brand)}${esc(spec(m).publisher)}</span>`;
-
-  function atlasTable(list) {
-    return `<div class="atlas-table-scroll"><table class="atlas-table"><colgroup>${["model", "publisher", "type", "providers", "context", "output-limit", "input", "output", "capabilities", "price", "action"].map((column) => `<col class="atlas-col-${column}">`).join("")}</colgroup><thead><tr><th>模型</th><th>发行商</th><th>类型</th><th>服务商</th><th>上下文</th><th>最大输出</th><th>输入</th><th>输出</th><th>能力</th><th><button data-action="atlas-sort">示例价格 ${modelOrder === "price" ? "↑" : "↕"}</button><small>输入 / 输出 · USD</small></th><th></th></tr></thead><tbody>${list
-      .map(
-        (m) =>
-          `<tr><td><a class="atlas-model-name" href="#/model/${m.id}">${esc(m.name)}</a><code>${m.id}</code></td><td>${atlasBrand(m)}</td><td>${m.id === "gemini" ? "多模态" : "文本"}</td><td><a class="atlas-count" href="#/model/${m.id}">${sites.filter((s) => s.models.includes(m.brand)).length} 家</a></td><td class="atlas-number">${m.context}</td><td class="atlas-number">${spec(m).output}</td><td><div class="atlas-tags">${spec(
-            m,
-          )
-            .inputs.map((t) => capsule(t))
-            .join(
-              "",
-            )}</div></td><td>${capsule("文字")}</td><td><div class="atlas-tags">${capsule("推理", spec(m).reasoning)}${capsule("工具 · 未收录", false)}${capsule("JSON · 未收录", false)}</div></td><td><strong class="atlas-price">${m.input == null ? "未公开报价" : "$" + m.input + " / $" + m.output}</strong><small>每百万 tokens · 示例</small></td><td><a class="atlas-open" href="#/model/${m.id}" aria-label="查看 ${esc(m.name)} 详情">${icon("arrow")}</a></td></tr>`,
-      )
-      .join("")}</tbody></table></div>`;
-  }
+  const providerQuery = window.view.providerQuery ?? params().get("q") ?? "";
 
   function modelsPage() {
-    const list = models
-      .filter(
-        (m) =>
-          (state.brand === "全部" || state.brand === m.brand) &&
-          `${m.name} ${m.id} ${spec(m).publisher} ${m.desc}`
-            .toLowerCase()
-            .includes(state.modelQuery.toLowerCase()) &&
-          (modelFilters.type === "全部" ||
-            (m.id === "gemini" ? "多模态" : "文本") === modelFilters.type) &&
-          (modelFilters.input === "全部" ||
-            spec(m).inputs.includes(modelFilters.input)) &&
-          (modelFilters.output === "全部" || modelFilters.output === "文字") &&
-          (modelFilters.reasoning === "全部" ||
-            spec(m).reasoning === (modelFilters.reasoning === "支持")) &&
-          ["tools", "json", "weights"].every(
-            (k) => modelFilters[k] === "全部" || modelFilters[k] === "未收录",
-          ),
-      )
-      .sort((a, b) => (modelOrder === "price" ? a.input - b.input : 0));
-    const filters = [
-      ["type", "模型类型", ["文本", "多模态"]],
-      ["input", "输入能力", ["文字", "图片", "音频", "视频", "PDF", "文件"]],
-      ["output", "输出能力", ["文字", "图片", "音频", "视频"]],
-      ["reasoning", "推理", ["支持", "不支持"]],
-      ["tools", "工具调用", ["支持", "不支持", "未收录"]],
-      ["json", "结构化输出", ["支持", "不支持", "未收录"]],
-      ["weights", "开放权重", ["支持", "不支持", "未收录"]],
-    ];
-    return page(
-      `<section class="atlas-page"><div class="atlas-heading"><span class="atlas-eyebrow">MODEL DIRECTORY</span><h1>AI 模型资料库</h1><p>一览模型能力、上下文与参考价格，找到适合你的 API 服务商。</p></div><div class="atlas-summary"><div><strong>${models.length}</strong> 收录模型</div><div><strong>${new Set(models.map((m) => m.brand)).size}</strong> 模型发行商</div><div><strong>${sites.length}</strong> 收录服务商</div><span>模型参数与价格为示例 · 服务商为来源快照</span></div><section class="atlas-filter" aria-label="模型筛选"><form id="model-search" class="atlas-search">${icon("search")}<input name="q" value="${esc(state.modelQuery)}" placeholder="搜索模型名称、模型 ID 或发行商" aria-label="搜索模型"><button type="submit">搜索</button></form><div class="atlas-selects">${filters.map(([key, label, options]) => `<label><span>${label}</span><select data-atlas-filter="${key}" aria-label="${label}">${["全部", ...options].map((v) => `<option ${modelFilters[key] === v ? "selected" : ""}>${v}</option>`).join("")}</select></label>`).join("")}</div></section><div class="atlas-results"><span>找到 <b>${list.length}</b> 个模型</span><div><span>价格单位：USD / 1M tokens · 示例价格</span>${button("重置筛选", "atlas-reset", "", "text-link")}</div></div>${list.length ? atlasTable(list) : empty("没有符合条件的模型", "调整搜索词或筛选条件，再试一次。", "#/models", "返回模型资料库")}</section>`,
-    );
+    const en = window.locale === "en";
+    return page(`<section class="atlas-page"><div class="atlas-heading"><h1>${en ? "Model families" : "模型系列"}</h1><p>${en ? "Choose a family, then a specific model to see its specifications and prices." : "选择模型系列，再按具体型号查看参数与价格。"}</p></div><div class="series-model-links">${models.map(m => `<a href="#/model/${esc(m.id)}">${brandIcon(m.brand)}<span>${esc(m.name)}</span><span>→</span></a>`).join("")}</div></section>`);
+  }
+
+  function pagedModelProviders(list, model, query) {
+    const pagination = paginateItems(list, state.stationPage, PAGE_SIZES.stations);
+    const href = (page) => {
+      const search = params();
+      search.set("page", String(page));
+      if (query) search.set("q", query);
+      else search.delete("q");
+      return esc(
+        window.KUGNI_ROUTER.pathURL(window.KUGNI_ROUTER.hash.split("?")[0]) +
+          "?" + search.toString() + "#model-providers",
+      );
+    };
+    const english = window.locale === "en";
+    const pager = pagination.pages > 1
+      ? `<nav class="catalog-pagination station-pagination" aria-label="${english ? "Pagination" : "分页"}"><span>${english ? "Total" : "共"} ${pagination.total} ${english ? "entries" : "条"} · ${pagination.page} / ${pagination.pages}</span><div>${pagination.page > 1 ? `<a rel="prev" href="${href(pagination.page - 1)}">← ${english ? "Previous" : "上一页"}</a>` : ""}${pagination.page < pagination.pages ? `<a rel="next" href="${href(pagination.page + 1)}">${english ? "Next" : "下一页"} →</a>` : ""}</div></nav>`
+      : "";
+    const rows = pagination.rows.map((station, index) => ({
+      ...station,
+      rank: (pagination.page - 1) * PAGE_SIZES.stations + index + 1,
+    }));
+    return siteTable(rows, model) + pager;
   }
 
   function modelProviders(record) {
     const matches = matchModelProviders(record.model, sites);
     const all = matches.exact.length ? matches.exact : matches.related;
     const query = (params().get("q") || "").trim();
-    const list = all.filter((site) =>
-      `${site.name} ${site.domain}`.toLowerCase().includes(query.toLowerCase()),
-    );
+    const list = all
+      .filter((site) =>
+        `${site.name} ${site.domain}`
+          .toLowerCase()
+          .includes(query.toLowerCase()),
+      )
+      .sort(rankingComparator("score", record.model.modelId))
+      .map((site, index) => ({ ...site, rank: index + 1 }));
     const title = matches.exact.length ? "支持该型号的中转站" : "同系列中转站";
     const description = matches.exact.length
       ? "按已收录的具体型号匹配；价格分组与可用性请查看站点详情。"
@@ -860,7 +895,7 @@ export default function create(window) {
     return {
       count: all.length,
       exact: matches.exact.length > 0,
-      html: `<section class="catalog-providers" id="model-providers"><div class="atlas-provider-heading"><div><h2>${title} <small>${all.length} 家</small></h2><p>${description}</p></div><form class="atlas-search" data-catalog-filter method="get"><input name="q" value="${esc(query)}" placeholder="搜索服务商名称或域名" aria-label="搜索服务商"><button type="submit">${icon("search")} 搜索</button></form></div>${list.length ? siteTable(list) : `<div class="catalog-empty">${query ? "未找到匹配服务商" : "暂未收录匹配的中转站"}<p><a href="/stations/">查看全部中转站 →</a></p></div>`}</section>`,
+      html: `<section class="catalog-providers" id="model-providers"><div class="atlas-provider-heading"><div><h2>${title} <small>${all.length} 家</small></h2><p>${description}</p></div><form class="atlas-search" data-catalog-filter method="get"><input name="q" value="${esc(query)}" placeholder="搜索服务商名称或域名" aria-label="搜索服务商"><button type="submit">${icon("search")} 搜索</button></form></div>${list.length ? pagedModelProviders(list, record.model.modelId, query) : `<div class="catalog-empty">${query ? "未找到匹配服务商" : "暂未收录匹配的中转站"}<p><a href="/stations/">查看全部中转站 →</a></p></div>`}</section>`,
     };
   }
 
@@ -875,45 +910,21 @@ export default function create(window) {
           "模型资料库",
         ),
       );
-    const list = sites.filter(
-      (s) =>
-        s.models.includes(m.brand) &&
-        `${s.name} ${s.domain}`
-          .toLowerCase()
-          .includes(providerQuery.toLowerCase()),
-    );
-    return page(
-      `<section class="atlas-page atlas-detail"><div class="breadcrumbs"><a href="#/models">模型资料库</a><span> / ${esc(m.name)}</span></div><div class="atlas-detail-heading"><div>${brandIcon(m.brand, "model-detail-icon")}<div><span class="atlas-eyebrow">MODEL PROFILE</span><h1>${esc(m.name)}</h1><code>${m.id}</code></div></div><a class="btn light small" href="#/models">返回模型列表</a></div><p class="atlas-description">${m.desc}</p><div class="atlas-facts">${[
-        ["发行商", spec(m).publisher],
-        ["模型类型", m.type],
-        ["上下文", m.context],
-        ["最大输出", spec(m).output],
-        ["知识截止", "未收录"],
-        ["开放权重", "未收录"],
-        ["License", "未收录"],
-        ["发布日期", "未收录"],
-      ]
-        .map(([k, v]) => `<div><span>${k}</span><strong>${v}</strong></div>`)
-        .join(
-          "",
-        )}</div><div class="atlas-capabilities"><section><h3>输入能力</h3><div class="atlas-tags">${spec(
-        m,
+    const list = sites
+      .filter(
+        (s) =>
+          s.models.includes(m.brand) &&
+          `${s.name} ${s.domain}`
+            .toLowerCase()
+            .includes(providerQuery.toLowerCase()),
       )
-        .inputs.map((t) => capsule(t + " · 支持"))
-        .join(
-          "",
-        )}</div></section><section><h3>输出能力</h3><div class="atlas-tags">${capsule("文字 · 支持")}</div></section><section><h3>API 能力</h3><div class="atlas-tags">${capsule("推理 · " + (spec(m).reasoning ? "支持" : "不支持"), spec(m).reasoning)}${capsule("工具调用 · 未收录", false)}${capsule("结构化输出 · 未收录", false)}</div></section></div><section class="atlas-pricing"><header><h2>${icon("receipt")} 模型参考价格 <span>USD</span></h2><small>示例单价，非官方实时报价</small></header><div>${[
-        ["输入", m.input],
-        ["输出", m.output],
-        ["缓存读取", null],
-      ]
-        .map(
-          ([k, v]) =>
-            `<div><span>${k}</span><p><strong>${v == null ? "未收录" : "$" + v}</strong>${v == null ? "" : " / 1M tokens"}</p></div>`,
-        )
-        .join(
-          "",
-        )}</div></section><div class="atlas-provider-heading"><div><h2>支持该模型的服务商 <small>${list.length} 家</small></h2><p>按模型生态匹配收录站点，具体型号与分组报价请查看站点详情。</p></div><form id="provider-search" class="atlas-search">${icon("search")}<input name="q" value="${esc(providerQuery)}" placeholder="搜索服务商名称或域名" aria-label="搜索服务商"><button>搜索</button></form></div>${list.length ? siteTable(list) : empty("未找到服务商", "试试其他站点名称或域名。", "#/model/" + m.id, "返回模型详情")}<p class="atlas-footnote">模型规格为界面演示值；服务商资料为公开信息快照，不代表该站支持此生态的全部具体型号。</p></section>`,
+      .sort(rankingComparator("score", m.brand))
+      .map((site, index) => ({ ...site, rank: index + 1 }));
+    const all = sites.filter(s => s.models.includes(m.brand));
+    const en = window.locale === "en";
+    return page(
+      modelSeriesOverview({ model: m, stations: all, catalog: window.seriesModels, locale: window.locale, esc, brandIcon }) +
+      `<div class="atlas-provider-heading" id="model-providers"><div><h2>${en ? "Providers in this family" : "该系列的服务商"} <small>${all.length} ${en ? "providers" : "家"}</small></h2><p>${en ? "Ranked by reviewed tests in this family; check each provider for exact versions and groups." : "按该系列已审核实测排序；具体支持型号与分组请查看站点详情。"}</p></div><form id="provider-search" class="atlas-search" method="get">${icon("search")}<input name="q" value="${esc(providerQuery)}" placeholder="${en ? "Search providers or domains" : "搜索服务商名称或域名"}" aria-label="${en ? "Search providers" : "搜索服务商"}"><button>${en ? "Search" : "搜索"}</button></form></div>${list.length ? pagedModelProviders(list, m.brand, providerQuery) : empty(en ? "No matching providers" : "未找到服务商", en ? "Try another name or domain." : "试试其他站点名称或域名。", "#/model/" + m.id, en ? "Back to family" : "返回模型系列")}</section>`,
     );
   }
 
@@ -1016,68 +1027,20 @@ export default function create(window) {
     );
   }
 
-  const relayQuoteRows = sites
-    .flatMap((site) =>
-      (site.publicModelTable?.rows || []).map((row) => ({
-        site,
-        brand: row.brand,
-        model: String(row.cells[0] || "").trim(),
-        group: String(row.cells[1] || "公开"),
-        rate: String(row.cells[2] || "—"),
-        price: String(row.cells[3] || "—"),
-        cache: String(row.cells[4] || "—"),
-      })),
-    )
-    .filter((r) => r.model);
-
-  const relayModelOptions = [...new Set(relayQuoteRows.map((r) => r.model))]
-    .map((id) => {
-      const rows = relayQuoteRows.filter((r) => r.model === id);
-      return {
-        id,
-        brand: rows.find((r) => brandFiles[r.brand])?.brand || "",
-        sites: new Set(rows.map((r) => r.site.id)).size,
-      };
-    })
-    .sort((a, b) => b.sites - a.sites || a.id.localeCompare(b.id));
-
-  const quoteView = { model: "", query: "", priced: false, sort: "source" };
-
-  function relayPriceKnown(r) {
-    return /[¥￥$]\s*\d/.test(r.price);
-  }
-
-  function initialQuoteModel() {
-    if (window.view.quote?.model) return window.view.quote.model;
-    const id = params().get("model");
-    if (relayModelOptions.some((m) => m.id === id)) return id;
-    const brand = models.find((m) => m.id === id)?.brand;
-    if (brand)
-      return (
-        relayModelOptions.find((m) => m.brand === brand)?.id ||
-        relayModelOptions[0]?.id ||
-        ""
-      );
-    return quoteView.model || relayModelOptions[0]?.id || "";
-  }
-
-  function snapshotPrices() {
-    quoteView.model = initialQuoteModel();
-    const m = relayModelOptions.find((m) => m.id === quoteView.model);
-    return page(
-      `<section class="cost-page relay-prices"><header class="cost-heading"><div><span class="cost-eyebrow">RELAY PRICE COMPARISON</span><h1>价格对比<span>同一个模型，比较不同渠道</span></h1><p>按具体型号查看中转站分组、输入 / 输出报价和缓存价格。</p></div><div class="cost-heading-art" aria-hidden="true">${["GPT", "Claude", "Gemini", "DeepSeek"].map((b) => brandIcon(b)).join("")}<span>${icon("compare")}</span></div></header><form id="price-form" class="relay-quote-controls"><label class="relay-model-field"><span>${icon("layers")} 具体模型型号</span><div class="cost-model-select"><span id="cost-model-mark">${m ? brandIcon(m.brand) : ""}</span><select name="model" id="cost-model" aria-label="选择具体模型">${relayModelOptions.map((m) => `<option value="${esc(m.id)}" ${m.id === quoteView.model ? "selected" : ""}>${esc(m.id)} · ${m.sites} 家</option>`).join("")}</select></div></label><label class="relay-search-field"><span>${icon("search")} 服务商 / 分组</span><input name="q" aria-label="搜索服务商或分组" placeholder="搜索站点名称、域名或分组" value="${esc(quoteView.query)}"></label><label class="relay-only-priced"><input type="checkbox" name="priced" ${quoteView.priced ? "checked" : ""}> 只看有报价</label><label class="relay-order"><span>排列方式</span><select name="order" aria-label="报价排列方式"><option value="source" ${quoteView.sort === "source" ? "selected" : ""}>来源顺序</option><option value="priced" ${quoteView.sort === "priced" ? "selected" : ""}>有报价优先</option></select></label></form><div class="cost-disclosure">${icon("info")}<span><strong>服务商公开报价快照</strong> · ${esc(sourceMeta.capturedAt || "2026-11-12")} 收录；价格保留来源值。计价单位与计费规则待核对，不推算调用总价。</span><span class="cost-unit">来源快照</span></div><div id="price-result" aria-live="polite"></div></section>`,
-    );
-  }
-
-  function prices() {
-    const d = window.KUGNI_PRICE_DEMO;
-    if (d.state.mode === "snapshot")
-      return snapshotPrices().replace(
-        '<section class="cost-page relay-prices">',
-        '<section class="cost-page relay-prices">' + d.tabs(),
-      );
-    return page(d.page({ icon, brandIcon }));
-  }
+  const { snapshotPrices, snapshotResults } = pricingComparison({
+    rows: window.KUGNI_PRICING_ROWS,
+    modelCatalog: window.KUGNI_PRICING_MODELS,
+    modelAliases: window.KUGNI_PRICING_ALIASES,
+    sites,
+    view: window.view,
+    query: window.KUGNI_ROUTER.hash.split("?")[1] || "",
+    locale: window.KUGNI_LOCALE,
+    icon,
+    brandIcon,
+    logo,
+    esc,
+    page,
+  });
 
   function workspaceContext() {
     return {
@@ -1113,10 +1076,6 @@ export default function create(window) {
     return page(window.KUGNI_WORKSPACE.check(workspaceContext(), params()));
   }
 
-  function benefits() {
-    return page(window.KUGNI_BENEFITS.page(workspaceContext()));
-  }
-
   function compare() {
     return page(window.KUGNI_WORKSPACE.compare(workspaceContext()));
   }
@@ -1149,31 +1108,7 @@ export default function create(window) {
   let routeKey = "";
 
   let detailScrollFrame = 0;
-  function snapshotResults() {
-    const m = relayModelOptions.find((m) => m.id === quoteView.model);
-    const all = relayQuoteRows.filter((r) => r.model === quoteView.model);
-    const q = quoteView.query.toLowerCase().trim();
-    const rows = all
-      .filter(
-        (r) =>
-          (!quoteView.priced || relayPriceKnown(r)) &&
-          `${r.site.name} ${r.site.domain} ${r.group}`
-            .toLowerCase()
-            .includes(q),
-      )
-      .sort((a, b) =>
-        quoteView.sort === "priced"
-          ? Number(relayPriceKnown(b)) - Number(relayPriceKnown(a))
-          : 0,
-      );
-    const quoted = all.filter(relayPriceKnown);
-    const siteCount = new Set(all.map((r) => r.site.id)).size;
-    return `<div class="relay-quote-overview"><div class="relay-current-model">${m ? brandIcon(m.brand) : icon("layers")}<div><span>正在比较</span><h2>${esc(quoteView.model)}</h2></div></div><div class="relay-quote-stats"><span><b>${siteCount}</b> 家服务商</span><span><b>${all.length}</b> 条分组记录</span><span class="has-price"><b>${quoted.length}</b> 条公开报价</span></div></div><div class="relay-results-count">当前显示 ${rows.length} 条记录<span>不同分组的接入限制、额度与计费规则可能不同</span></div>${rows.length ? `<div class="relay-quote-scroll"><table class="relay-quote-table"><thead><tr><th>服务商</th><th>渠道 / 分组</th><th><span class="quote-input-dot"></span> 输入 / 输出报价</th><th>缓存报价</th><th>来源倍率</th><th></th></tr></thead><tbody>${rows.map((r) => `<tr><td><a class="cost-provider-name" href="#/site/${r.site.id}">${logo(r.site)}<span><strong>${esc(r.site.name)}</strong><small>${esc(r.site.domain)}</small></span></a></td><td><span class="relay-group-name">${esc(r.group)}</span></td><td>${relayPriceKnown(r) ? `<strong class="relay-quote-price">${esc(r.price)}</strong><small class="relay-unit-note">来源价格 · 单位待核对</small>` : '<span class="relay-missing-price">暂无公开价格</span>'}</td><td><span class="relay-cache-price">${r.cache === "—" ? "未公开" : esc(r.cache)}</span></td><td><span class="relay-source-rate">${r.rate === "—" ? "未公开" : esc(r.rate)}</span></td><td><a href="#/site/${r.site.id}" class="cost-provider-link">查看站点 ${icon("arrow")}</a></td></tr>`).join("")}</tbody></table></div>` : `<div class="relay-empty">${icon("search")}<h3>没有匹配的报价记录</h3><p>调整搜索词或取消“只看有报价”。</p></div>`}<p class="cost-provider-note">${icon("shield")} 按模型 ID 精确匹配；型号后缀不同的记录分别展示。来源倍率不再乘以示例单价，缺少报价不按 0 元处理。渠道名称为来源原文，不代表本站验证或背书。</p>`;
-  }
-  Object.assign(quoteView, window.view.quote || {});
-  Object.assign(modelFilters, window.view.modelFilters || {});
   Object.assign(planFilters, window.view.planFilters || {});
-  modelOrder = window.view.modelOrder || "default";
   state.brand = window.view.brand || "全部";
   selectedPlans = window.view.selectedPlans || [];
   for (const p of planExamples)
@@ -1199,7 +1134,6 @@ export default function create(window) {
     sourceModelTable,
     check,
     checkHistoryPage,
-    benefits,
     compare,
     saved,
     submitPage,
@@ -1212,5 +1146,6 @@ export default function create(window) {
     empty,
     params,
     esc,
+    siteTable,
   };
 }

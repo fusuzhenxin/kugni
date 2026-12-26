@@ -12,7 +12,7 @@ const navigation = [
   ["模型", "/models/"],
   ["价格对比", "/pricing/"],
   ["中转站检测", "/tools/api-check/"],
-  ["福利广场", "/benefits/"],
+  ["免费资源", "/free-resources/"],
   ["赚积分", "/account/points/"],
 ];
 export function SiteHeader() {

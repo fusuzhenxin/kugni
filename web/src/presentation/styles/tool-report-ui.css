@@ -24,7 +24,8 @@
   .tool-report-heading {
     margin: 26px 0 20px;
   }
-  .tool-report-heading > span {
+  .tool-report-heading > span,
+  .report-heading-main > span {
     font-size: var(--font-caption);
     letter-spacing: 1px;
     color: var(--accent);
@@ -35,6 +36,20 @@
     line-height: 1.4;
     margin: 12px 0 16px;
     letter-spacing: -0.5px;
+  }
+  .report-heading-with-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px 24px;
+  }
+  .report-heading-main {
+    min-width: 0;
+    flex: 1;
+  }
+  .report-heading-with-actions .report-heading-actions {
+    flex-shrink: 0;
+    justify-content: flex-end;
   }
   .tool-report-meta {
     display: flex;
@@ -935,6 +950,25 @@
     }
   }
   @media (max-width: 760px) {
+    .report-heading-with-actions {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 18px;
+    }
+    .report-heading-with-actions .report-heading-actions {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      width: 100%;
+      gap: 8px;
+    }
+    .report-heading-with-actions .report-heading-actions .report-button {
+      min-width: 0;
+      min-height: 42px;
+      padding: 8px 6px;
+      gap: 6px;
+      white-space: normal;
+      text-align: center;
+    }
     .tool-report {
       padding-top: 8px;
     }

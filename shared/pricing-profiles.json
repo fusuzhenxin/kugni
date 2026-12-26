@@ -1,0 +1,4 @@
+{
+  "simpleModes": ["ratio", "legacy", "standard", "fixed", "sub2api-token", "rightcode-effective", "auralink-route"],
+  "tierModes": ["tiered_expr", "sub2api-token", "rightcode-effective"]
+}

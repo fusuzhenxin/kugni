@@ -80,6 +80,16 @@ def seed_database():
 
 def reconcile(db):
     """Add new built-in capabilities without overwriting operator-managed data."""
+    from .test_content import seed_content
+    seed_content(db)
+    from .free_resources import seed_resources
+    seed_resources(db)
+    from .advertising_service import ensure_placements
+    ensure_placements(db)
+    from .points_rules import seed_rules
+    seed_rules(db)
+    if not db.get(Record, 'site-announcement-main'):
+        db.add(Record(id='site-announcement-main', module='site-announcement', name='网站公告', status='停用', data={'name': '网站公告', 'body': '', 'theme': '品牌蓝', 'repeatMode': '同一版本仅一次', 'repeatHours': 24, 'delaySeconds': 0, 'scope': '全部公开页面', 'status': '停用'}))
     if not db.get(Record, 'config-collection-initialized'):
         db.add(Record(id='hvoy-catalog-task', module='collection-tasks', name='模型与套餐资料更新', status='启用', data={'name': '模型与套餐资料更新', 'datasets': ['模型大全', '模型套餐'], 'schedule': '仅手动', 'dailyTime': '03:00', 'interval': 360, 'cron': '0 3 * * *', 'timezone': 'Asia/Shanghai', 'syncMode': '保留人工修改', 'status': '启用'}))
         db.add(Record(id='config-collection-initialized', module='system', name='数据采集已初始化', status='启用'))
@@ -96,13 +106,20 @@ def reconcile(db):
         if not db.get(Record, 'model-' + model['slug']) and not db.scalar(select(Record).where(Record.module == 'models', Record.slug == model['slug'])):
             db.add(Record(id='model-' + model['slug'], module='models', name=model['name'], slug=model['slug'], status='启用', data={**model, 'modelId': model['slug'], 'vendor': model.get('vendor', model['name'].split('/')[0].strip()), 'summary': model['name'] + ' 模型生态，具体型号与调用权限请以服务商最新说明为准。'}))
     super_role = db.get(Role, 'super')
+    publisher_role = db.get(Role, 'publisher')
+    if publisher_role:
+        prefix = next(m['permission'] for m in CATALOG['modules'] if m['key'] == 'p-campaigns')
+        publisher_role.permissions = list(dict.fromkeys([*[p for p in publisher_role.permissions if not p.startswith('publisher.p-campaigns.')], *[prefix + '.' + action for action in ['pause', 'resume', 'bulkPause', 'bulkResume']]]))
     for rid in ['reviewer', 'publisher']:
         user = db.get(User, 'local-' + rid)
         if user and user.email.endswith('@kugni.local'): user.email = 'local-' + rid + '@kugni.com'
     if super_role: super_role.permissions = [p['code'] for p in CATALOG['permissions'] if p['code'].startswith('platform.')]
     for m in CATALOG['modules']:
         row = db.get(Record, 'menu-' + m['key'])
+        if row and m['key'] == 'free-resources' and row.name == '免费资源管理': row.name = m['title']
         if row and not row.slug: row.slug = m['key']
+        if row and row.data.get('icon') == 'gift' and m['icon'] != 'gift':
+            row.data = {**row.data, 'icon': m['icon']}
         if not row: db.add(Record(id='menu-' + m['key'], module='menus', slug=m['key'], name=m['title'], status='显示', data={'module': m['key'], 'sort': CATALOG['modules'].index(m)}))
     for user in db.scalars(select(User).join(Role, Role.id == User.role_id).where(Role.surface == 'publisher')):
         if not db.scalar(select(Record).where(Record.module == 'publisher-profile', Record.owner_id == user.id)):

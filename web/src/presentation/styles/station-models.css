@@ -1,0 +1,198 @@
+@scope (.public-site) {
+  .station-model-panel {
+    scroll-margin-top: 90px;
+  }
+  .station-model-panel:empty::before {
+    content: attr(data-loading);
+    display: block;
+    padding: 22px 24px;
+    color: var(--muted);
+    font-size: var(--font-small);
+  }
+  .station-model-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    margin-top: 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--accent);
+    background: transparent;
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--font-caption);
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+  .station-model-toggle svg {
+    width: 13px;
+    height: 13px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    transition: transform 160ms ease;
+  }
+  .station-model-toggle[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+  .station-model-toggle:is(:hover, [aria-expanded="true"]) {
+    background: color-mix(in srgb, var(--accent) 6%, var(--paper));
+    border-color: color-mix(in srgb, var(--accent) 25%, var(--line));
+  }
+  .station-model-toggle:focus-visible,
+  .station-model-browser :is(a, button, input):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .station-table.service-ledger .station-model-expansion td {
+    padding: 0;
+  }
+  .station-model-browser {
+    padding: 22px 24px;
+    background: color-mix(in srgb, var(--accent) 3%, var(--paper));
+    cursor: default;
+    font-size: var(--font-small);
+  }
+  .station-model-browser > header,
+  .station-model-browser > footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .station-model-browser > header > div {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .station-model-browser > header strong {
+    font-size: var(--font-body);
+    color: var(--ink);
+  }
+  .station-model-browser > header span,
+  .station-model-browser > footer span {
+    color: var(--muted);
+  }
+  .station-model-browser :is(button, a) {
+    color: var(--accent);
+  }
+  .station-model-browser button {
+    cursor: pointer;
+    font: inherit;
+    border: 0;
+    background: transparent;
+    padding: 5px 8px;
+    border-radius: 6px;
+  }
+  .station-model-browser > header button {
+    font-size: 22px;
+    line-height: 1;
+  }
+  .station-model-search {
+    display: flex;
+    gap: 8px;
+    margin: 16px 0;
+    max-width: 380px;
+  }
+  .station-model-search input {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 10px;
+    font: inherit;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .station-model-search button {
+    flex-shrink: 0;
+    background: color-mix(in srgb, var(--accent) 8%, var(--paper));
+    padding-inline: 14px;
+  }
+  .station-model-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .station-model-chips > a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 6px 9px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--ink);
+    font-size: var(--font-small);
+    line-height: 1.4;
+    transition: border-color 160ms ease;
+  }
+  .station-model-chips > a:hover {
+    border-color: var(--accent);
+  }
+  .station-model-chips > a > span:last-child {
+    overflow-wrap: anywhere;
+  }
+  .station-model-chips svg {
+    display: block;
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+  }
+  .station-model-browser > footer {
+    margin-top: 16px;
+  }
+  .station-model-loading,
+  .station-model-empty,
+  .station-model-error {
+    margin: 12px 0;
+    color: var(--muted);
+  }
+  .station-model-loading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .station-model-loading > span {
+    width: 15px;
+    height: 15px;
+    border: 2px solid var(--line);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: station-model-spin 700ms linear infinite;
+  }
+  .station-model-error {
+    color: var(--text-orange);
+  }
+  .site-card .station-model-panel {
+    margin-top: 16px;
+  }
+  .site-card .station-model-browser {
+    padding: 16px 0;
+    background: transparent;
+  }
+  @keyframes station-model-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (max-width: 760px) {
+    .station-model-browser {
+      padding: 18px 16px;
+      max-width: calc(100vw / var(--ui-scale) - 40px);
+    }
+    .station-model-browser > header > div {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .station-model-toggle svg,
+    .station-model-chips > a {
+      transition: none;
+    }
+  }
+}
