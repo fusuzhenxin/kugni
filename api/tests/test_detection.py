@@ -106,20 +106,21 @@ def test_scrub_escaped_secret_and_timezone():
 
 def test_public_question_count_and_manual_samples(client, protocol_server):
     login(client)
-    values = {'baseUrl': protocol_server, 'secret': 'temp-test-key', 'protocol': 'OpenAI Responses', 'model': 'gpt-test', 'type': '糖果测试', 'questionCount': 20}
-    assert client.post(API + '/tests/executions/', json={**values, 'questionCount': 7}).status_code == 422
-    response = client.post(API + '/tests/executions/', json=values)
-    assert response.status_code == 202
-    jid = response.json()['id']
-    assert claim_job() == jid
-    run_job(jid)
-    detail = client.get(f'{API}/tests/executions/{jid}/').json()
-    report = detail['reports'][0]
-    assert report['evidence']['total'] == 20
-    assert len(report['evidence']['samples']) == 20
-    assert len(report['evidence']['samples'][0]['options']) == 4
-    assert report['evidence']['samples'][0]['answer'] == 'OK'
-    assert report['score'] == 0  # The fixture answered OK; never fabricate correct answers.
+    values = {'baseUrl': protocol_server, 'secret': 'temp-test-key', 'protocol': 'OpenAI Responses', 'model': 'gpt-test', 'type': '糖果测试'}
+    assert client.post(API + '/tests/executions/', json={**values, 'questionCount': 0}).status_code == 422
+    for question_count in (7, 20):
+        response = client.post(API + '/tests/executions/', json={**values, 'questionCount': question_count})
+        assert response.status_code == 202
+        jid = response.json()['id']
+        assert claim_job() == jid
+        run_job(jid)
+        detail = client.get(f'{API}/tests/executions/{jid}/').json()
+        report = detail['reports'][0]
+        assert report['evidence']['total'] == question_count
+        assert len(report['evidence']['samples']) == question_count
+        assert len(report['evidence']['samples'][0]['options']) == 4
+        assert report['evidence']['samples'][0]['answer'] == 'OK'
+        assert report['score'] == 0  # The fixture answered OK; never fabricate correct answers.
     assert client.post(API + '/tests/fingerprint-samples/', json={'model': '手动验证', 'answers': ['没有数字']}).status_code == 422
     assert client.post(API + '/tests/fingerprint-samples/', json={'model': '手动验证', 'answers': ['0,1,2,2,9']}).status_code == 422
     numbers = [1 + index * 73 % 355 for index in range(327)]
